@@ -688,14 +688,16 @@ function updateReplay() {
   ensureBotBalls();
   botBalls.forEach(m => { m.visible = false; });
   if (!G.replay) return;
-  G.replay.t++;
+  if (!G.paused) G.replay.t++;
   G.bots.forEach((b, k) => {
     const path = b.paths[G.holeIndex] || [];
     if (!path.length) return;
-    const pt = path[Math.min(Math.floor(G.replay.t * 3), path.length - 1)];
+    const pt = path[Math.min(Math.floor(G.replay.t / 2), path.length - 1)];
+    const off = (k - 1.5) * 150;          // bots start side by side with you at the tee
+    const x = pt.x + off, y = pt.y;
     const m = botBalls[k];
     m.visible = true;
-    m.position.set(toX(pt.x), botHeight(pt.x, pt.y), toZ(pt.y));
+    m.position.set(toX(x), botHeight(x, y), toZ(y));
   });
 }
 

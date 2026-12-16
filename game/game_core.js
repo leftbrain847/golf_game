@@ -173,6 +173,7 @@ function loadHole(i) {
   G.bots.forEach(b => simulateBot(b, i));
   updateHud();
   flash('Hole ' + (i + 1) + ' · Par ' + PARS[i]);
+  G.replay = { t: 0 };   // the bots start playing from the tee with you
 }
 
 // dirX / dirY are in game coordinates (dirY grows toward the tee).
@@ -317,13 +318,10 @@ function onSink() {
     : G.strokes === par ? 'Par!' : 'Sunk it!';
   flash(label);
   updateHud();
-  const longest = Math.max(0, ...G.bots.map(bt => (bt.paths[G.holeIndex] || []).length));
-  G.replay = { t: 0 };
   setTimeout(() => {
-    G.replay = null;
     if (G.holeIndex + 1 >= HOLES.length) finishRound();
     else loadHole(G.holeIndex + 1);
-  }, Math.min(12000, 1200 + longest * 1000 / 60 / 3));
+  }, 1500);
 }
 
 function checkCup() {
