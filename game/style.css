@@ -80,3 +80,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b3b6e;
 .hint{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.28);padding:4px 12px;border-radius:999px;font-size:12px;white-space:nowrap;pointer-events:none;z-index:2}
 #meterLine{opacity:.9;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
 #meterThumb{stroke:#fff;stroke-width:2;opacity:.95;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.skipBtn{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:3;border:0;border-radius:999px;padding:8px 14px;background:#2f6fd6;color:#fff;font-weight:700;font-size:14px;box-shadow:0 2px 0 #1b3f80}

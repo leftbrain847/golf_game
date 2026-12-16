@@ -378,6 +378,17 @@ $('claimBtn').addEventListener('click', () => {
   $('claimBtn').disabled = true;
   $('claimBtn').textContent = 'Claimed';
 });
+// Test-only skip: the hole counts as par and play moves on. Ignored while a hole is already finishing.
+function skipHole() {
+  if (G.state === 'sunk' || G.state === 'done') return;
+  G.myHoles.push(PARS[G.holeIndex]);
+  G.state = 'sunk';
+  flash('Skipped (par)');
+  updateHud();
+  if (G.holeIndex + 1 >= HOLES.length) finishRound();
+  else loadHole(G.holeIndex + 1);
+}
+$('skipBtn').addEventListener('click', skipHole);
 $('againBtn').addEventListener('click', startRound);
 $('backBtn').addEventListener('click', startRound);
 

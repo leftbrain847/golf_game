@@ -558,32 +558,45 @@ function syncScene() {
   }
 }
 
-// Pull-back meter: a line from the ball to the thumb; green when gentle, red at full power.
-const meterEl = $('meter'), meterLine = $('meterLine'), meterThumb = $('meterThumb');
-function setMeterViewBox() {
-  meterEl.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
-}
-setMeterViewBox();
-window.addEventListener('resize', setMeterViewBox);
+// Pull-back ribbon, in 3D on the ground: it starts at the ball's width, pinches in the middle as the pull grows,
+// and returns to the ball's width at the thumb end. Colour runs green (gentle) to red (full power).
+const PULL_SEG = 16;
+const pullGeo = new THREE.BufferGeometry();
+pullGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((PULL_SEG + 1) * 2 * 3), 3));
+const pullIdx = [];
+for (let i = 0; i < PULL_SEG; i++) { const k = i * 2; pullIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+pullGeo.setIndex(pullIdx);
+const pullMat = new THREE.MeshStandardMaterial({ color: 0x7fd34a, side: THREE.DoubleSide, roughness: 0.4 });
+const pullMesh = new THREE.Mesh(pullGeo, pullMat);
+pullMesh.visible = false;
+pullMesh.frustumCulled = false;
+scene.add(pullMesh);
 
 function updateMeter() {
   const show = dragging && G.state === 'aim' && !G.ball.sunk;
-  meterEl.style.display = show ? 'block' : 'none';
+  pullMesh.visible = show;
   if (!show) return;
-  const bs = ballScreen();
   const sx = dragStart.x - dragNow.x, sy = dragStart.y - dragNow.y;
   const power = Math.min(Math.hypot(sx, sy) / MAX_DRAG, 1);
-  const col = 'hsl(' + (120 * (1 - power)) + ',75%,52%)';
-  meterLine.setAttribute('x1', bs.x);
-  meterLine.setAttribute('y1', bs.y);
-  meterLine.setAttribute('x2', dragNow.x);
-  meterLine.setAttribute('y2', dragNow.y);
-  meterLine.setAttribute('stroke', col);
-  meterLine.setAttribute('stroke-width', 3 + 5 * power);
-  meterThumb.setAttribute('cx', dragNow.x);
-  meterThumb.setAttribute('cy', dragNow.y);
-  meterThumb.setAttribute('fill', col);
-  meterThumb.setAttribute('r', 9);
+  const d = screenToGround(sx, sy);
+  const dl = Math.hypot(d.x, d.z) || 1;
+  const ux = -d.x / dl, uz = -d.z / dl;        // pull side: opposite the shot direction
+  const px = -uz, pz = ux;                     // perpendicular to the pull
+  const bx = toX(G.ball.x), bz = toZ(G.ball.y);
+  const L = Math.max(power * 3, 0.001);
+  const Dw = BALL_R * S * 2;                   // ball diameter in scene units
+  const y = groundHeight(G.ball.x, G.ball.y) + 0.03;
+  const pos = pullGeo.attributes.position.array;
+  for (let i = 0; i <= PULL_SEG; i++) {
+    const t = i / PULL_SEG;
+    const cx = bx + ux * L * t, cz = bz + uz * L * t;
+    const w = Dw * (1 - 0.7 * power * Math.sin(Math.PI * t)) / 2;
+    pos[i * 6] = cx + px * w;     pos[i * 6 + 1] = y; pos[i * 6 + 2] = cz + pz * w;
+    pos[i * 6 + 3] = cx - px * w; pos[i * 6 + 4] = y; pos[i * 6 + 5] = cz - pz * w;
+  }
+  pullGeo.attributes.position.needsUpdate = true;
+  pullGeo.computeVertexNormals();
+  pullMat.color.setHSL((1 - power) * 0.33, 0.75, 0.52);
 }
 
 function animateScenery() {
