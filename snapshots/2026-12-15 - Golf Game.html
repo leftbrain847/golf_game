@@ -725,11 +725,6 @@ function updateCamera() {
   camera.updateMatrixWorld();
 }
 
-function nudgePitch(dir) {
-  phi = clamp(phi + dir * 0.1, PHI_MIN, PHI_MAX);
-  flash(phi > 0.9 ? 'Camera high' : phi < 0.5 ? 'Camera low' : 'Camera mid');
-}
-
 /* ---------- input ---------- */
 
 const view = renderer.domElement;
