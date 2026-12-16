@@ -1,4 +1,4 @@
-# Golf Battle Lite
+# Golf Game
 
 A light mini-golf game: a 3D course with a ramp, a pit and a landing green. Swipe back from the ball to aim and fire, swipe elsewhere to orbit the camera or raise and lower it.
 
@@ -22,8 +22,8 @@ CI runs the same command. The page itself is not yet covered by an end-to-end te
 Holes are plain objects in `HOLES` in `game_core.js`. Hole 1 has the ramp, pit and landing; holes 2–5 are the old layouts.
 
 ## Deployed
-- Day snapshot: `2026-12-15 - Golf Battle Lite` (frozen; never edited)
-- Living version: `live/Golf Battle Lite.html` (not yet created)
+- Day snapshot: `2026-12-15 - Golf Game` (frozen; never edited)
+- Living version: `live/Golf Game.html` (not yet created)
 
 ## Ship a sprint day
 Set `project` in `sprint.config.json`, then freeze the day's page:

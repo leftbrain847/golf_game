@@ -1,4 +1,4 @@
-// Golf Battle Lite: rules, physics, scoring and HUD. Drawing lives in game_view.js.
+// Golf Game: rules, physics, scoring and HUD. Drawing lives in game_view.js.
 const W = 800, H = 1200, MARGIN = 30;
 const BALL_R = 14, CUP_R = 22, RING_R = 70;
 const MAX_DRAG = 170, MAX_SPEED = 24, FRICTION = 0.984, BOUNCE = 0.72;
