@@ -87,63 +87,105 @@ const animated = { clouds: [], birds: [] };
 
 function makeCactus(x, z) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 0.9, flatShading: true });
+  const mat = rockMat(0x4f8a3a);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 3, 10), mat);
   trunk.position.y = 1.5;
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), mat);
-  arm.position.set(0.5, 1.8, 0);
-  arm.rotation.z = Math.PI / 2;
-  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.9, 8), mat);
-  stub.position.set(1.0, 2.4, 0);
-  g.add(trunk, arm, stub);
+  g.add(trunk);
+  const arms = Math.floor(rnd(0, 3));
+  for (let k = 0; k < arms; k++) {
+    const side = k % 2 ? 1 : -1;
+    const h = rnd(0.9, 1.5), y = rnd(1.0, 1.8);
+    const horiz = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.7, 8), mat);
+    horiz.rotation.z = Math.PI / 2;
+    horiz.position.set(side * 0.45, y, 0);
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, h, 8), mat);
+    up.position.set(side * 0.8, y + h / 2, 0);
+    g.add(horiz, up);
+  }
+  const s = rnd(0.8, 1.3);
+  g.scale.set(s, s, s);
   g.position.set(x, 0, z);
   g.rotation.y = rnd(0, Math.PI);
   scene.add(g);
 }
 
+function rockMat(c) {
+  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
+}
+
+function place(geo, mat, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+
+const insideCourse = (x, z, pad = 0) => Math.abs(x) < COURSE_W / 2 + pad && Math.abs(z) < COURSE_D / 2 + pad;
+
 function buildScenery() {
-  // sun
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }));
-  sunMesh.position.set(-120, 110, -260);
-  scene.add(sunMesh);
+  // sun with halo
+  const sunPos = new THREE.Vector3(-120, 110, -260);
+  const sunCore = place(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), sunPos.x, sunPos.y, sunPos.z);
+  sunCore.material.fog = false;
+  const halo = place(new THREE.SphereGeometry(18, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.22, depthWrite: false }), sunPos.x, sunPos.y, sunPos.z);
+  halo.material.fog = false;
 
-  // mountain ring beyond the rim
-  const mtnColors = [0x9a5a3a, 0xb06a44, 0x7e4a33];
-  for (let i = 0; i < 26; i++) {
-    const r = rnd(18, 42), h = rnd(30, 70);
-    const m = new THREE.Mesh(
-      new THREE.ConeGeometry(r, h, 6),
-      new THREE.MeshStandardMaterial({ color: mtnColors[i % 3], flatShading: true, roughness: 0.9 })
-    );
-    const a = i / 26 * Math.PI * 2 + rnd(-0.1, 0.1);
-    const d = rnd(110, 200);
-    m.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d * 1.3);
-    scene.add(m);
+  // mountain ring with snow caps and foothills
+  const mtnColors = [0x9a5a3a, 0xb06a44, 0x7e4a33, 0xa76a4f];
+  for (let i = 0; i < 34; i++) {
+    const r = rnd(20, 46), h = rnd(35, 85);
+    const a = i / 34 * Math.PI * 2 + rnd(-0.08, 0.08), d = rnd(120, 210);
+    const x = Math.cos(a) * d, z = Math.sin(a) * d * 1.3;
+    place(new THREE.ConeGeometry(r, h, 7), rockMat(pick(mtnColors)), x, h / 2, z);
+    if (h > 55) place(new THREE.ConeGeometry(r * 0.35, h * 0.22, 7), rockMat(0xf4f1ea), x, h * 0.89, z);
+    place(new THREE.ConeGeometry(r * 1.7, h * 0.35, 6), rockMat(0xc08050), x * 1.03, h * 0.175, z * 1.03);
   }
 
-  // mesas and cliffs just outside the rim
-  for (let i = 0; i < 10; i++) {
-    const x = rnd(-90, 90), z = rnd(-120, 120);
-    if (Math.abs(x) < COURSE_W / 2 + 6 && Math.abs(z) < COURSE_D / 2 + 6) continue;
-    addBox(rnd(6, 12), rnd(2, 6), rnd(6, 12), pick([0xc4612f, 0xd46f3a, 0xb5532a]), x, 0, z);
+  // mesas with layered strata
+  for (let i = 0; i < 14; i++) {
+    const x = rnd(-100, 100), z = rnd(-130, 120);
+    if (insideCourse(x, z, 8)) continue;
+    const w = rnd(6, 14), d = rnd(6, 14);
+    const layers = Math.floor(rnd(2, 5));
+    let y = 0;
+    for (let k = 0; k < layers; k++) {
+      const hh = rnd(1, 2.2), sh = 1 - 0.07 * k;
+      addBox(w * sh, hh, d * sh, [0xc4612f, 0xe0a070, 0xb5532a, 0xd98a4d][k % 4], x, y + hh / 2, z);
+      y += hh;
+    }
   }
 
-  // cacti scattered outside the rim
-  for (let i = 0; i < 40; i++) {
+  // boulders and bushes outside the rim
+  for (let i = 0; i < 50; i++) {
+    const x = rnd(-90, 90), z = rnd(-120, 110);
+    if (insideCourse(x, z, 4)) continue;
+    const r = rnd(0.4, 1.8);
+    const b = place(new THREE.DodecahedronGeometry(r, 0), rockMat(pick([0x8a6a52, 0x9c7a60, 0x7a5a45])), x, r * 0.5, z);
+    b.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+  }
+  for (let i = 0; i < 60; i++) {
+    const x = rnd(-90, 90), z = rnd(-120, 110);
+    if (insideCourse(x, z, 4)) continue;
+    place(new THREE.DodecahedronGeometry(rnd(0.3, 0.6), 0), rockMat(pick([0x6f8a3a, 0x859a48, 0x5e7a33])), x, 0.25, z);
+  }
+
+  // cacti with arms
+  for (let i = 0; i < 70; i++) {
     const x = rnd(-80, 80), z = rnd(-110, 100);
-    if (Math.abs(x) < COURSE_W / 2 + 3 && Math.abs(z) < COURSE_D / 2 + 3) continue;
+    if (insideCourse(x, z, 3)) continue;
     makeCactus(x, z);
   }
 
-  // clouds drifting across the sky
-  for (let i = 0; i < 7; i++) {
+  // clouds: clusters of puffs drifting across the sky
+  for (let i = 0; i < 12; i++) {
     const c = new THREE.Group();
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 6; k++) {
       const s = new THREE.Mesh(
-        new THREE.SphereGeometry(rnd(2, 4), 12, 8),
+        new THREE.SphereGeometry(rnd(2, 4.5), 12, 8),
         new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1 })
       );
-      s.position.set(k * 2.2 - 3, rnd(-0.5, 0.5), rnd(-1, 1));
+      s.position.set(k * 2.0 - 5, rnd(-0.5, 0.8), rnd(-1.5, 1.5));
       c.add(s);
     }
     c.position.set(rnd(-200, 200), rnd(40, 60), rnd(-260, 60));
@@ -152,14 +194,12 @@ function buildScenery() {
     animated.clouds.push(c);
   }
 
-  // birds circling high above the course
-  for (let i = 0; i < 8; i++) {
+  // birds: small bodies with flapping wings
+  for (let i = 0; i < 16; i++) {
     const b = new THREE.Group();
-    const wl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.4), new THREE.MeshBasicMaterial({ color: 0x222222 }));
-    const wr = wl.clone();
-    wl.position.x = -0.6;
-    wr.position.x = 0.6;
-    b.add(wl, wr);
+    addBox(0.3, 0.15, 0.9, 0x222222, 0, 0, 0, b);
+    const wl = addBox(1.3, 0.05, 0.45, 0x222222, -0.65, 0, 0.1, b);
+    const wr = addBox(1.3, 0.05, 0.45, 0x222222, 0.65, 0, 0.1, b);
     b.userData = {
       cx: rnd(-120, 120), cz: rnd(-200, -80), R: rnd(40, 80), y: rnd(25, 40),
       sp: rnd(0.04, 0.08), ph: rnd(0, Math.PI * 2), wl, wr
@@ -236,34 +276,76 @@ function buildRamp(r) {
   }));
 }
 
+// Boat hull: a pointed bow, lying flat on the water (bow points along +x).
+const hullGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.8, 0.26); sh.lineTo(0.5, 0.26); sh.lineTo(0.9, 0); sh.lineTo(0.5, -0.26); sh.lineTo(-0.8, -0.26); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+})();
+const mainSailGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(0.04, 0.35); sh.lineTo(0.04, 1.7); sh.lineTo(-0.6, 0.35); sh.closePath();
+  return new THREE.ShapeGeometry(sh);
+})();
+const jibGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(0.08, 0.35); sh.lineTo(0.08, 1.2); sh.lineTo(0.7, 0.35); sh.closePath();
+  return new THREE.ShapeGeometry(sh);
+})();
+
+// Train: four cars with a locomotive at the front, wheels and a chimney.
 function buildTrain(m) {
   const g = new THREE.Group();
-  const L = m.w * S, D = m.h * S;
-  const cols = [0xc0392b, 0xf1c40f, 0x2c3e50, 0xecf0f1];
-  for (let i = 0; i < 4; i++) {
-    const car = new THREE.Mesh(
-      new THREE.BoxGeometry(L / 4 * 0.92, 0.6, D),
-      new THREE.MeshStandardMaterial({ color: cols[i], flatShading: true })
-    );
-    car.position.set(-L / 2 + (i + 0.5) * L / 4, 0.3, 0);
-    g.add(car);
+  const L = m.w * S, D = m.h * S, seg = L / 4;
+  const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 10);
+  const wheelMat = rockMat(0x2b2b2b);
+  const wheels = cx => {
+    [-1, 1].forEach(sz => [-1, 1].forEach(sx => {
+      const w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(cx + sx * seg * 0.3, 0.12, sz * D * 0.42);
+      g.add(w);
+    }));
+  };
+  const carCols = [0xa33a2b, 0x2f6f8f, 0x7a6a3a];
+  for (let i = 0; i < 3; i++) {
+    const cx = -L / 2 + (i + 0.5) * seg;
+    addBox(seg * 0.92, 0.7, D, carCols[i], cx, 0.5, 0, g);
+    addBox(seg * 0.92, 0.1, D * 0.98, 0xe8e0c8, cx, 0.9, 0, g);
+    addBox(0.02, 0.45, D * 0.4, 0x2b1e14, cx + seg * 0.47, 0.5, 0, g);
+    wheels(cx);
   }
+  const cx = -L / 2 + 3.5 * seg;
+  addBox(seg * 0.9, 0.55, D * 0.9, 0x1f4e8c, cx, 0.42, 0, g);
+  addBox(seg * 0.45, 0.9, D, 0x173b6a, cx - seg * 0.22, 0.7, 0, g);
+  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(D * 0.22, D * 0.22, seg * 0.7, 12), rockMat(0x2a2a2a));
+  boiler.rotation.z = Math.PI / 2;
+  boiler.position.set(cx + seg * 0.2, 0.85, 0);
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.5, 10), rockMat(0x1a1a1a));
+  stack.position.set(cx + seg * 0.38, 1.2, 0);
+  g.add(boiler, stack);
+  addBox(0.05, 0.12, 0.12, 0xffe27a, cx + seg * 0.46, 0.6, 0, g);
+  wheels(cx);
   return g;
 }
 
+// Sailboat: pointed hull, mast, a main sail and a jib, with a wake behind it.
 function buildBoat() {
   const g = new THREE.Group();
-  const hull = new THREE.Mesh(
-    new THREE.BoxGeometry(1.6, 0.3, 0.7),
-    new THREE.MeshStandardMaterial({ color: 0x8b4a2b, flatShading: true })
-  );
-  hull.position.y = 0.15;
-  const sail = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 1.2, 0.8),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true })
-  );
-  sail.position.set(0, 0.9, 0);
-  g.add(hull, sail);
+  g.add(new THREE.Mesh(hullGeo, rockMat(0xb8452a)));
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), rockMat(0x3b2a1a));
+  mast.position.y = 1.0;
+  g.add(mast);
+  const sailMat = () => new THREE.MeshStandardMaterial({ color: 0xfbfbf4, side: THREE.DoubleSide, flatShading: true });
+  const main = new THREE.Mesh(mainSailGeo, sailMat());
+  main.position.y = 0.3;
+  const jib = new THREE.Mesh(jibGeo, sailMat());
+  jib.position.y = 0.3;
+  g.add(main, jib);
+  place(new THREE.PlaneGeometry(2.2, 0.7), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }),
+    -1.4, 0.02, 0, g).rotation.x = -Math.PI / 2;
   return g;
 }
 
@@ -274,7 +356,14 @@ function buildHole() {
   const hole = G.hole;
 
   hole.ramps.forEach(r => holeGroup.add(buildRamp(r)));
-  hole.gaps.forEach(g => holeGroup.add(rectPlane(g, 0.004, g.kind === 'stream' ? 0x3a9ad9 : 0x2a1a10, 1)));
+  hole.gaps.forEach(g => {
+    const stream = g.kind === 'stream';
+    holeGroup.add(rectPlane(g, 0.004, stream ? 0x3a9ad9 : 0x2a1a10, 1));
+    // raised lips along both long edges, so the gap reads as a canyon or a stream bank
+    const lip = stream ? 0x9c7a55 : 0x7c5238, hgt = stream ? 0.2 : 0.7;
+    addBox(g.w * S, hgt, 0.35, lip, toX(g.x + g.w / 2), hgt / 2, toZ(g.y), holeGroup);
+    addBox(g.w * S, hgt, 0.35, lip, toX(g.x + g.w / 2), hgt / 2, toZ(g.y + g.h), holeGroup);
+  });
   if (hole.landing) holeGroup.add(rectPlane(hole.landing, 0.006, 0xbeeb6e, 0.5));
 
   hole.walls.forEach(r => {
@@ -322,12 +411,22 @@ function buildHole() {
 
 /* ---------- height and positions ---------- */
 
+function groundHeight(gx, gy) {
+  const ramp = G.hole.ramps.find(r => inBox(r, gx, gy));
+  return ramp ? rampHeight(ramp, gy) : 0;
+}
+
+// Over a gap the ball follows a jump arc while it moves, and drops to the floor when it stops.
+function jumpArc(gx, gy) {
+  const g = G.hole.gaps.find(q => inBox(q, gx, gy));
+  if (!g) return 0;
+  const frac = clamp((gy - g.y) / g.h, 0, 1);
+  const moving = Math.hypot(G.ball.vx, G.ball.vy) > 1;
+  return moving ? 0.3 + 1.4 * Math.sin(Math.PI * frac) : 0;
+}
+
 function surfaceHeight(gx, gy) {
-  const hole = G.hole;
-  if (hole.gaps.some(g => inBox(g, gx, gy))) return GAP_FLY_HEIGHT;
-  const ramp = hole.ramps.find(r => inBox(r, gx, gy));
-  if (ramp) return rampHeight(ramp, gy);
-  return 0;
+  return groundHeight(gx, gy) + jumpArc(gx, gy);
 }
 
 function ballWorld() {
@@ -435,7 +534,7 @@ function syncScene() {
   ballMesh.visible = !G.ball.sunk;
   ballMesh.position.copy(p);
   shadowMesh.visible = !G.ball.sunk;
-  shadowMesh.position.set(p.x, by + 0.01, p.z);
+  shadowMesh.position.set(p.x, groundHeight(G.ball.x, G.ball.y) + 0.01, p.z);
   ringGroup.visible = G.state === 'aim' && !G.ball.sunk;
   ringGroup.position.set(p.x, by + 0.02, p.z);
 
@@ -459,6 +558,33 @@ function syncScene() {
   }
 }
 
+// Pull-back meter: a line from the ball to the thumb; green when gentle, red at full power.
+const meterEl = $('meter'), meterLine = $('meterLine'), meterThumb = $('meterThumb');
+function setMeterViewBox() {
+  meterEl.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
+}
+setMeterViewBox();
+window.addEventListener('resize', setMeterViewBox);
+
+function updateMeter() {
+  const show = dragging && G.state === 'aim' && !G.ball.sunk;
+  meterEl.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  const bs = ballScreen();
+  const sx = dragStart.x - dragNow.x, sy = dragStart.y - dragNow.y;
+  const power = Math.min(Math.hypot(sx, sy) / MAX_DRAG, 1);
+  const col = 'hsl(' + (120 * (1 - power)) + ',90%,50%)';
+  meterLine.setAttribute('x1', bs.x);
+  meterLine.setAttribute('y1', bs.y);
+  meterLine.setAttribute('x2', dragNow.x);
+  meterLine.setAttribute('y2', dragNow.y);
+  meterLine.setAttribute('stroke', col);
+  meterLine.setAttribute('stroke-width', 6 + 12 * power);
+  meterThumb.setAttribute('cx', dragNow.x);
+  meterThumb.setAttribute('cy', dragNow.y);
+  meterThumb.setAttribute('fill', col);
+}
+
 function animateScenery() {
   animated.clouds.forEach(c => {
     c.position.x += c.userData.speed;
@@ -480,6 +606,7 @@ function frame() {
   if (G.state === 'moving' && !G.paused) stepBall();
   if (builtKey !== G.roundId + '_' + G.holeIndex) buildHole();
   syncScene();
+  updateMeter();
   animateScenery();
   updateCamera();
   if (courseEl.classList.contains('active')) renderer.render(scene, camera);

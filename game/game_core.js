@@ -2,7 +2,7 @@
 const W = 7200, H = 10800, MARGIN = 60;
 const BALL_R = 40, CUP_R = 60, RING_R = 200;
 const MAX_DRAG = 170, MAX_SPEED = 72, FRICTION = 0.984, BOUNCE = 0.72;
-const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 300;
+const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 600;
 const PARS = [4, 4, 5, 4, 5];
 const REWARDS = [75, 50, 30, 20, 10];
 const BOT_NAMES = ['Rex', 'Sky', 'Mo', 'Kit'];
@@ -23,7 +23,8 @@ const HOLES = [
   { tee: { x: 1000, y: 9400 }, cup: { x: 6200, y: 500 },
     walls: [{ x: 2000, y: 5000, w: 200, h: 1400, tall: true }, { x: 4400, y: 1800, w: 200, h: 1400, tall: true }],
     bumpers: [{ x: 3200, y: 3000, r: 180 }, { x: 5800, y: 4000, r: 200 }],
-    ramps: [], gaps: [{ x: 60, y: 7800, w: 7080, h: 600, kind: 'stream' }], landing: null,
+    ramps: [{ x: 60, y: 6200, w: 7080, h: 1400, top: 0, bottom: 1.2, slide: true }],
+    gaps: [{ x: 60, y: 7800, w: 7080, h: 600, kind: 'stream' }], landing: null,
     movers: [{ kind: 'boat', y: 8100, x0: 200, x1: 7000, speed: 14, r: 90 }] },
   { tee: { x: 3600, y: 10300 }, cup: { x: 3600, y: 450 },
     walls: [{ x: 1200, y: 4000, w: 200, h: 1600, tall: true }, { x: 5400, y: 2400, w: 200, h: 1600, tall: true }],
@@ -39,7 +40,8 @@ const HOLES = [
   { tee: { x: 600, y: 10300 }, cup: { x: 6600, y: 500 },
     walls: [{ x: 2600, y: 9200, w: 200, h: 900, tall: true }, { x: 4800, y: 6800, w: 200, h: 900, tall: true }],
     bumpers: [{ x: 1800, y: 6200, r: 200 }, { x: 5600, y: 2300, r: 170 }],
-    ramps: [], gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
+    ramps: [{ x: 4200, y: 6000, w: 3000, h: 1400, top: 0, bottom: 1.0, slide: true }],
+    gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
     landing: null, movers: [] }
 ];
 

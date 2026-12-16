@@ -75,3 +75,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b3b6e;
 .coinStack{width:86px;height:64px;border-radius:50%;
   background:radial-gradient(circle at 35% 35%,#fff6a0,#e0a416 60%,#a86f08)}
 .footer{display:flex;justify-content:center;align-items:center;gap:14px;margin:24px 16px 40px}
+
+.meter{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.hint{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.28);padding:4px 12px;border-radius:999px;font-size:12px;white-space:nowrap;pointer-events:none;z-index:2}
