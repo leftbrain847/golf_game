@@ -50,7 +50,7 @@ const HOLES = [
 
 // Trees: round-canopy obstacles along both sides of each hole. They stay off the gaps, the tee and the cup.
 HOLES.forEach((h, i) => {
-  [1200, 2800, 4400, 6000, 7600].forEach((y, k) => {
+  [900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6300, 6900, 7500, 8100, 8700, 9300].forEach((y, k) => {
     if (Math.abs(y - h.tee.y) < 800 || Math.abs(y - h.cup.y) < 800) return;
     if (h.gaps.some(g => y > g.y - 260 && y < g.y + g.h + 260)) return;
     const x = (k + i) % 2 ? 600 + ((i * 260) % 500) : 6300 - ((i * 310) % 500);

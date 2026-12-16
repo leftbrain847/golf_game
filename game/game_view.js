@@ -85,7 +85,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0x6b3d24, roughness: 0.8 
 
 const animated = { clouds: [], birds: [] };
 
-function makeCactus(x, z) {
+function makeCactus(x, z, parent = scene) {
   const g = new THREE.Group();
   const mat = rockMat(0x4f8a3a);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 3, 10), mat);
@@ -106,7 +106,7 @@ function makeCactus(x, z) {
   g.scale.set(s, s, s);
   g.position.set(x, 0, z);
   g.rotation.y = rnd(0, Math.PI);
-  scene.add(g);
+  parent.add(g);
 }
 
 // A round-canopy tree: trunk plus a faceted canopy. s scales it; x, z place it.
@@ -416,6 +416,20 @@ function buildHole() {
     holeGroup.add(o);
     movingObjs.push({ m, o });
   });
+
+  // decorative props scattered over the turf: visual only, kept off gaps, the tee and the cup
+  for (let k = 0; k < 150; k++) {
+    const gx = rnd(200, W - 200), gy = rnd(200, H - 200);
+    if (hole.gaps.some(g => gy > g.y - 150 && gy < g.y + g.h + 150)) continue;
+    if (Math.hypot(gx - hole.cup.x, gy - hole.cup.y) < 400 || Math.hypot(gx - hole.tee.x, gy - hole.tee.y) < 400) continue;
+    const x = toX(gx), z = toZ(gy), r = Math.random();
+    if (r < 0.3) holeGroup.add(makeTree(rnd(0.6, 1.1), x, z));
+    else if (r < 0.55) makeCactus(x, z, holeGroup);
+    else if (r < 0.8) {
+      const rock = place(new THREE.DodecahedronGeometry(rnd(0.3, 0.9), 0), rockMat(pick([0x8a6a52, 0x9c7a60, 0x7a5a45])), x, 0.3, z, holeGroup);
+      rock.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+    } else place(new THREE.DodecahedronGeometry(rnd(0.3, 0.5), 0), rockMat(pick([0x6f8a3a, 0x859a48, 0x5e7a33])), x, 0.2, z, holeGroup);
+  }
 
   const cupGeo = new THREE.CircleGeometry(CUP_R * S, 24);
   cupGeo.rotateX(-Math.PI / 2);
