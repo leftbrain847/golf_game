@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Golf Battle Lite</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.banner{position:fixed;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);background:#ff5fa8;color:#fff;border:4px solid #1a1a1a;border-radius:18px;padding:14px 22px;font-weight:800;font-size:20px;text-align:center;pointer-events:none;transition:opacity .4s}
+.banner.hide{opacity:0}
+</style>
+</head>
+<body>
+
+<section id="course" class="screen active">
+  <div class="hud">
+    <button id="pauseBtn" class="btn blue iconBtn" aria-label="Pause"><span class="bars"></span></button>
+    <div class="rightGroup">
+      <div class="place"><span id="placeNum">1</span><sup id="placeSup">st</sup></div>
+    </div>
+  </div>
+
+  <div id="holeInfo" class="holeInfo"></div>
+  <div id="toast" class="toast"></div>
+  <div id="banner" class="banner" role="status">Built with Haiku 5.5</div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="card">
+      <h2>Paused</h2>
+      <button id="resumeBtn" class="btn green big">Resume</button>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="screen">
+  <div class="topbar">
+    <div class="pill"><span class="gem"></span><b id="gems">0</b></div>
+    <div class="pill"><span class="coin"></span><b id="coins">0</b></div>
+  </div>
+
+  <div class="courseName">Red Mesa</div>
+
+  <ol id="board" class="board"></ol>
+
+  <div class="rewards">
+    <div class="rewardCard">
+      <span class="coinStack"></span>
+      <b id="rewardAmt">+0</b>
+    </div>
+    <button id="claimBtn" class="rewardCard claim">Claim<br>Reward</button>
+  </div>
+
+  <div class="footer">
+    <button id="backBtn" class="btn blue small" aria-label="Back">&#9664;</button>
+    <button id="againBtn" class="btn green big">Play Again</button>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="game_core.js"></script>
+<script src="game_view.js"></script>
+<script>
+// First-open banner: shown for 2 seconds, once per browser (falls back to once per load if storage is blocked).
+(() => {
+  const banner = document.getElementById('banner');
+  let seen = false;
+  try {
+    seen = localStorage.getItem('golf_intro_seen') === '1';
+    localStorage.setItem('golf_intro_seen', '1');
+  } catch (err) { /* storage blocked: show it */ }
+  if (seen) { banner.remove(); return; }
+  setTimeout(() => banner.classList.add('hide'), 2000);
+  setTimeout(() => banner.remove(), 2400);
+})();
+</script>
+</body>
+</html>
