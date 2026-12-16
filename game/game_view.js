@@ -3,7 +3,7 @@ const S = 1 / 100;
 const GAP_FLY_HEIGHT = 0.3;    // ball height while clearing a gap
 const AIM_RADIUS = 160;        // px around the ball that starts an aim swipe
 const RING_SEGMENTS = 16;
-const CAM_DIST = 10, PHI_MIN = 0.35, PHI_MAX = 1.3;
+const CAM_DIST = 10, PHI_MIN = 0.04, PHI_MAX = 1.3;
 
 const toX = gx => (gx - W / 2) * S;
 const toZ = gy => (gy - H / 2) * S;
@@ -11,7 +11,7 @@ const inBox = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 let yaw = 0;      // camera orbit around the ball (radians)
-let phi = 0.7;    // camera pitch above the ground (radians)
+let phi = 0.17;   // camera pitch above the ground (radians); low so the horizon sits near the upper third
 
 /* ---------- renderer and scene ---------- */
 
@@ -25,8 +25,8 @@ const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerH
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8ec5f2');
 scene.fog = new THREE.Fog('#f0d3a4', 60, 220);
-scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x7a5a34, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x7a5a34, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 0.55);
 sun.position.set(3, 8, 4);
 scene.add(sun);
 
