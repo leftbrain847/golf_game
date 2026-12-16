@@ -288,6 +288,24 @@ function rectPlane(rect, y, color, opacity) {
   return new THREE.Mesh(geo, mat);
 }
 
+// Ramps get yellow-and-green chevron stripes so they read as slopes, not walls.
+const rampStripes = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e8c547';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#6f8a26';
+  for (let k = -64; k < 128; k += 32) {
+    g.beginPath();
+    g.moveTo(k, 0); g.lineTo(k + 32, 0); g.lineTo(k + 64, 64); g.lineTo(k + 32, 64);
+    g.closePath();
+    g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+})();
+rampStripes.wrapS = rampStripes.wrapT = THREE.RepeatWrapping;
+
 // Ramp surface follows rampHeight() from game_core.js: top at the cup side, bottom at the tee side.
 function buildRamp(r) {
   const geo = new THREE.PlaneGeometry(r.w * S, r.h * S, 1, 12);
@@ -299,9 +317,10 @@ function buildRamp(r) {
     pos.setY(i, rampHeight(r, gy));
   }
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: r.slide ? 0xc9a060 : 0xa4c852, roughness: 0.9
-  }));
+  const tex = rampStripes.clone();
+  tex.repeat.set(r.w * S / 1.2, r.h * S / 1.2);
+  tex.needsUpdate = true;
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
 }
 
 // Boat hull: a pointed bow, lying flat on the water (bow points along +x).
@@ -396,8 +415,9 @@ function buildHole() {
 
   hole.walls.forEach(r => {
     const hgt = r.tall ? 1.4 : 0.35;
-    addBox(r.w * S, hgt, r.h * S, r.tall ? 0x9c6a48 : 0xd46f3a,
+    addBox(r.w * S, hgt, r.h * S, r.tall ? 0x5b4636 : 0xd46f3a,
       toX(r.x + r.w / 2), hgt / 2, toZ(r.y + r.h / 2), holeGroup);
+    if (r.tall) addBox(r.w * S + 0.04, 0.08, r.h * S + 0.04, 0xd9c7a0, toX(r.x + r.w / 2), hgt + 0.04, toZ(r.y + r.h / 2), holeGroup);
   });
 
   hole.bumpers.forEach(b => {
