@@ -88,6 +88,7 @@ const G = {
   shotStart: null,
   inGap: -1,
   time: 0,
+  sim: false,
   pendingReward: 0,
   claimed: false
 };
@@ -98,6 +99,7 @@ function showScreen(id) {
 
 let toastTimer = null;
 function flash(msg) {
+  if (G.sim) return;
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -108,7 +110,7 @@ function flash(msg) {
 function makeBots() {
   return BOT_NAMES.map(name => ({
     name,
-    holes: PARS.map(p => Math.max(1, p + pick([-1, 0, 0, 1, 1, 2])))
+    holes: []
   }));
 }
 
@@ -123,6 +125,31 @@ function startRound() {
   loadHole(0);
 }
 
+// AI competitors play each hole on the real course with the same physics: each shot aims at the cup with some
+// error and a little power variation, and the bot keeps shooting until its ball drops in (10 strokes at most).
+function simulateBot(bot, i) {
+  const hole = HOLES[i];
+  const saved = { ball: G.ball, shotStart: G.shotStart, state: G.state, inGap: G.inGap, hole: G.hole };
+  G.hole = hole; G.sim = true; G.inGap = -1;
+  let strokes = 0, sunk = false;
+  let pos = { x: hole.tee.x, y: hole.tee.y };
+  while (strokes < 10 && !sunk) {
+    strokes++;
+    const dx = hole.cup.x - pos.x, dy = hole.cup.y - pos.y;
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.3;
+    const power = clamp(dist / 3000 * (0.9 + Math.random() * 0.2), 0.3, 1);
+    G.ball = { x: pos.x, y: pos.y, vx: Math.cos(ang) * power * MAX_SPEED, vy: Math.sin(ang) * power * MAX_SPEED, sunk: false };
+    G.shotStart = { x: pos.x, y: pos.y };
+    G.state = 'moving';
+    for (let f = 0; f < 6000 && G.state === 'moving'; f++) stepBall();
+    sunk = G.state === 'sunk';
+    pos = { x: G.ball.x, y: G.ball.y };
+  }
+  Object.assign(G, { ball: saved.ball, shotStart: saved.shotStart, state: saved.state, inGap: saved.inGap, hole: saved.hole, sim: false });
+  bot.holes[i] = strokes;
+}
+
 function loadHole(i) {
   G.holeIndex = i;
   G.hole = HOLES[i];
@@ -131,6 +158,7 @@ function loadHole(i) {
   G.inGap = -1;
   G.shotStart = { x: G.ball.x, y: G.ball.y };
   G.state = 'aim';
+  G.bots.forEach(b => simulateBot(b, i));
   updateHud();
   flash('Hole ' + (i + 1) + ' · Par ' + PARS[i]);
 }
@@ -161,6 +189,7 @@ function currentPlace() {
 }
 
 function updateHud() {
+  if (G.sim) return;
   const p = ordinal(currentPlace());
   $('placeNum').textContent = p.num;
   $('placeSup').textContent = p.suf;
@@ -268,6 +297,7 @@ function onSink() {
   G.state = 'sunk';
   b.x = G.hole.cup.x; b.y = G.hole.cup.y;
   b.vx = 0; b.vy = 0; b.sunk = true;
+  if (G.sim) return;
   G.myHoles.push(G.strokes);
   const par = PARS[G.holeIndex];
   const label = G.strokes === 1 ? 'Hole in one!'
