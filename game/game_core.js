@@ -1,33 +1,46 @@
 // Golf Game: rules, physics, scoring and HUD. Drawing lives in game_view.js.
-const W = 800, H = 1200, MARGIN = 30;
-const BALL_R = 14, CUP_R = 22, RING_R = 70;
-const MAX_DRAG = 170, MAX_SPEED = 24, FRICTION = 0.984, BOUNCE = 0.72;
-const SUBSTEPS = 4, STOP_SPEED = 0.06, REQUIRED_SPEED = 13;
-const PARS = [3, 3, 4, 3, 4];
+const W = 7200, H = 10800, MARGIN = 60;
+const BALL_R = 40, CUP_R = 60, RING_R = 200;
+const MAX_DRAG = 170, MAX_SPEED = 72, FRICTION = 0.984, BOUNCE = 0.72;
+const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 300;
+const PARS = [4, 4, 5, 4, 5];
 const REWARDS = [75, 50, 30, 20, 10];
 const BOT_NAMES = ['Rex', 'Sky', 'Mo', 'Kit'];
 const BOT_COLORS = ['#e0703a', '#8a5cd6', '#2fb38a', '#d9466b'];
 const ORDINAL_SUFFIX = { 1: 'st', 2: 'nd', 3: 'rd' };
 
-// Course layout as plain data. Hole 1 has a ramp, a pit (gap) and a landing green.
+// Course layout as plain data (game units; the course is W x H).
+// ramps: height in scene units, top at the cup side (small y) and bottom at the tee side.
+// slide: true makes the ball roll downhill. gaps: canyon or stream, cleared only at REQUIRED_SPEED.
+// movers: a train runs a track and a boat sails a stream; both push the ball.
 const HOLES = [
-  { tee: { x: 400, y: 1000 }, cup: { x: 400, y: 150 },
-    walls: [], bumpers: [],
-    ramp: { x: 30, y: 640, w: 740, h: 90 },
-    gap: { x: 30, y: 560, w: 740, h: 70 },
-    landing: { x: 30, y: 330, w: 740, h: 210 } },
-  { tee: { x: 160, y: 1080 }, cup: { x: 640, y: 150 },
-    walls: [{ x: 200, y: 780, w: 270, h: 26 }, { x: 330, y: 430, w: 260, h: 26 }],
-    bumpers: [{ x: 600, y: 560, r: 40 }, { x: 230, y: 300, r: 30 }] },
-  { tee: { x: 620, y: 1080 }, cup: { x: 170, y: 160 },
-    walls: [{ x: 300, y: 880, w: 28, h: 200 }, { x: 440, y: 560, w: 28, h: 260 }],
-    bumpers: [{ x: 200, y: 560, r: 36 }, { x: 560, y: 300, r: 30 }] },
-  { tee: { x: 400, y: 1080 }, cup: { x: 400, y: 150 },
-    walls: [{ x: 30, y: 540, w: 520, h: 26 }, { x: 600, y: 300, w: 170, h: 26 }],
-    bumpers: [{ x: 400, y: 780, r: 30 }] },
-  { tee: { x: 160, y: 1080 }, cup: { x: 640, y: 130 },
-    walls: [{ x: 300, y: 900, w: 26, h: 180 }, { x: 150, y: 620, w: 420, h: 26 }, { x: 450, y: 360, w: 26, h: 200 }],
-    bumpers: [{ x: 620, y: 760, r: 34 }, { x: 260, y: 380, r: 34 }] }
+  { tee: { x: 3600, y: 10200 }, cup: { x: 3600, y: 700 },
+    walls: [], bumpers: [{ x: 2400, y: 4400, r: 160 }, { x: 4800, y: 3400, r: 160 }],
+    ramps: [{ x: 60, y: 6600, w: 7080, h: 1300, top: 0.6, bottom: 0, slide: false }],
+    gaps: [{ x: 60, y: 5700, w: 7080, h: 700, kind: 'canyon' }],
+    landing: { x: 60, y: 2600, w: 7080, h: 3000 },
+    movers: [] },
+  { tee: { x: 1000, y: 10300 }, cup: { x: 6200, y: 500 },
+    walls: [{ x: 2000, y: 8200, w: 200, h: 1400, tall: true }, { x: 4400, y: 1800, w: 200, h: 1400, tall: true }],
+    bumpers: [{ x: 3200, y: 7000, r: 180 }, { x: 5800, y: 2600, r: 200 }],
+    ramps: [], gaps: [{ x: 60, y: 4900, w: 7080, h: 600, kind: 'stream' }], landing: null,
+    movers: [{ kind: 'boat', y: 5200, x0: 200, x1: 7000, speed: 14, r: 90 }] },
+  { tee: { x: 3600, y: 10300 }, cup: { x: 3600, y: 450 },
+    walls: [{ x: 1200, y: 4000, w: 200, h: 1600, tall: true }, { x: 5400, y: 2400, w: 200, h: 1600, tall: true }],
+    bumpers: [{ x: 2400, y: 7200, r: 170 }, { x: 4900, y: 5000, r: 150 }],
+    ramps: [], gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
+    movers: [{ kind: 'train', y: 6200, h: 260, w: 900, x0: -900, x1: 8100, speed: 26 }] },
+  { tee: { x: 3600, y: 10400 }, cup: { x: 3600, y: 700 },
+    walls: [{ x: 2000, y: 7000, w: 200, h: 1200, tall: true }],
+    bumpers: [{ x: 4000, y: 8400, r: 200 }, { x: 1800, y: 5600, r: 180 }],
+    ramps: [{ x: 60, y: 600, w: 7080, h: 10200, top: 0, bottom: 2.0, slide: true }],
+    gaps: [{ x: 60, y: 3800, w: 7080, h: 500, kind: 'canyon' }], landing: null,
+    movers: [] },
+  { tee: { x: 600, y: 10300 }, cup: { x: 6600, y: 500 },
+    walls: [{ x: 2600, y: 9200, w: 200, h: 900, tall: true }, { x: 4800, y: 6800, w: 200, h: 900, tall: true }],
+    bumpers: [{ x: 1800, y: 6200, r: 200 }, { x: 5600, y: 2300, r: 170 }],
+    ramps: [], gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
+    landing: null, movers: [] }
 ];
 
 const $ = id => document.getElementById(id);
@@ -58,7 +71,8 @@ const G = {
   state: 'aim',            // aim | moving | sunk | done
   paused: false,
   shotStart: null,
-  inGap: false,
+  inGap: -1,
+  time: 0,
   pendingReward: 0,
   claimed: false
 };
@@ -99,7 +113,7 @@ function loadHole(i) {
   G.hole = HOLES[i];
   G.ball = { x: G.hole.tee.x, y: G.hole.tee.y, vx: 0, vy: 0, sunk: false };
   G.strokes = 0;
-  G.inGap = false;
+  G.inGap = -1;
   G.shotStart = { x: G.ball.x, y: G.ball.y };
   G.state = 'aim';
   updateHud();
@@ -155,7 +169,7 @@ function collideRect(r) {
   const cy = clamp(b.y, r.y, r.y + r.h);
   const dx = b.x - cx, dy = b.y - cy;
   const d2 = dx * dx + dy * dy;
-  if (d2 >= BALL_R * BALL_R) return;
+  if (d2 >= BALL_R * BALL_R) return false;
   let nx, ny;
   if (d2 > 1e-9) {
     const d = Math.sqrt(d2);
@@ -173,6 +187,7 @@ function collideRect(r) {
     else { nx = 0; ny = 1; b.y = r.y + r.h + BALL_R; }
   }
   reflect(nx, ny);
+  return true;
 }
 
 function collideCircle(c) {
@@ -180,11 +195,12 @@ function collideCircle(c) {
   const dx = b.x - c.x, dy = b.y - c.y;
   const d = Math.hypot(dx, dy);
   const min = BALL_R + c.r;
-  if (d >= min || d < 1e-9) return;
+  if (d >= min || d < 1e-9) return false;
   const nx = dx / d, ny = dy / d;
   const pen = min - d;
   b.x += nx * pen; b.y += ny * pen;
   reflect(nx, ny);
+  return true;
 }
 
 function collideWorld() {
@@ -193,28 +209,42 @@ function collideWorld() {
   if (b.x > W - m - BALL_R) { b.x = W - m - BALL_R; reflect(-1, 0); }
   if (b.y < m + BALL_R) { b.y = m + BALL_R; reflect(0, 1); }
   if (b.y > H - m - BALL_R) { b.y = H - m - BALL_R; reflect(0, -1); }
-  G.hole.walls.forEach(collideRect);
-  G.hole.bumpers.forEach(collideCircle);
+  G.hole.walls.forEach(w => collideRect(w));
+  G.hole.bumpers.forEach(c => collideCircle(c));
 }
 
-// A gap is a pit: crossing it slower than REQUIRED_SPEED sends the ball back to the shot's start.
-function checkGap() {
-  const g = G.hole.gap;
-  if (!g) return false;
+// Movers wrap around their track. G.time advances every frame, so trains and boats keep moving.
+function moverPos(m, t) {
+  const span = m.x1 - m.x0;
+  return m.x0 + ((((t * m.speed) % span) + span) % span);
+}
+
+function collideMovers() {
+  G.hole.movers.forEach(m => {
+    const x = moverPos(m, G.time);
+    if (m.kind === 'train') collideRect({ x, y: m.y - m.h / 2, w: m.w, h: m.h });
+    else collideCircle({ x, y: m.y, r: m.r });
+  });
+}
+
+// Crossing a gap slower than REQUIRED_SPEED sends the ball back to where the shot started.
+function checkGaps() {
   const b = G.ball;
-  const inside = b.x > g.x && b.x < g.x + g.w && b.y > g.y && b.y < g.y + g.h;
-  if (inside && !G.inGap) {
-    G.inGap = true;
-    if (Math.hypot(b.vx, b.vy) < REQUIRED_SPEED) {
-      G.ball = { x: G.shotStart.x, y: G.shotStart.y, vx: 0, vy: 0, sunk: false };
-      G.inGap = false;
-      G.state = 'aim';
-      flash('Not enough speed');
-      updateHud();
-      return true;
-    }
+  let hit = -1;
+  G.hole.gaps.forEach((g, i) => {
+    if (b.x > g.x && b.x < g.x + g.w && b.y > g.y && b.y < g.y + g.h) hit = i;
+  });
+  if (hit < 0) { G.inGap = -1; return false; }
+  if (hit === G.inGap) return false;
+  G.inGap = hit;
+  if (Math.hypot(b.vx, b.vy) < REQUIRED_SPEED) {
+    G.ball = { x: G.shotStart.x, y: G.shotStart.y, vx: 0, vy: 0, sunk: false };
+    G.inGap = -1;
+    G.state = 'aim';
+    flash('Not enough speed');
+    updateHud();
+    return true;
   }
-  if (!inside) G.inGap = false;
   return false;
 }
 
@@ -241,12 +271,28 @@ function checkCup() {
   const dx = c.x - b.x, dy = c.y - b.y;
   const d = Math.hypot(dx, dy);
   const speed = Math.hypot(b.vx, b.vy);
-  if (d < CUP_R && speed < 9) { onSink(); return true; }
-  if (d < CUP_R * 1.8 && speed < 5) {   // gentle pull toward the cup
+  if (d < CUP_R && speed < 27) { onSink(); return true; }
+  if (d < CUP_R * 1.8 && speed < 15) {   // gentle pull toward the cup
     b.vx += dx * 0.01;
     b.vy += dy * 0.01;
   }
   return false;
+}
+
+// Scene height of a ramp at game y: top at the cup side, bottom at the tee side (scene units).
+function rampHeight(r, gy) {
+  const t = clamp((gy - r.y) / r.h, 0, 1);
+  return r.top + (r.bottom - r.top) * t;
+}
+
+// Slide ramps pull the ball downhill (toward the cup side when bottom > top).
+function applySlope() {
+  const b = G.ball;
+  G.hole.ramps.forEach(r => {
+    if (!r.slide || b.x <= r.x || b.x >= r.x + r.w || b.y <= r.y || b.y >= r.y + r.h) return;
+    const grad = (r.bottom - r.top) / r.h;
+    b.vy -= grad * SLOPE_PULL;
+  });
 }
 
 function stepBall() {
@@ -254,9 +300,11 @@ function stepBall() {
     G.ball.x += G.ball.vx / SUBSTEPS;
     G.ball.y += G.ball.vy / SUBSTEPS;
     collideWorld();
-    if (checkGap()) return;
+    collideMovers();
+    if (checkGaps()) return;
     if (checkCup()) return;
   }
+  applySlope();
   G.ball.vx *= FRICTION;
   G.ball.vy *= FRICTION;
   if (Math.hypot(G.ball.vx, G.ball.vy) < STOP_SPEED) {
