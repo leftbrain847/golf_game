@@ -1,12 +1,16 @@
 // Golf Game: rules, physics, scoring and HUD. Drawing lives in game_view.js.
 const W = 7200, H = 10800, MARGIN = 60;
 const BALL_R = 40, CUP_R = 60, RING_R = 200;
-const MAX_DRAG = 170, MAX_SPEED = 72, FRICTION = 0.984, BOUNCE = 0.72;
-const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 300;
+const MAX_DRAG = 170, MAX_SPEED = 110, FRICTION = 0.984, BOUNCE = 0.72;
+const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 54, SLOPE_PULL = 600;
+// Below SLOW_SPEED the ball loses speed faster, so the last dribbles don't drag on.
+const SLOW_SPEED = 8, SLOW_FRICTION = 0.9;
 const PARS = [4, 4, 5, 4, 5];
 const REWARDS = [75, 50, 30, 20, 10];
 const BOT_NAMES = ['Rex', 'Sky', 'Mo', 'Kit'];
 const BOT_COLORS = ['#e0703a', '#8a5cd6', '#2fb38a', '#d9466b'];
+// Bot skill runs from strong to weak: it sets how far each shot's aim and power wander.
+const BOT_SKILLS = [0.95, 0.6, 0.35, 0.15];
 const ORDINAL_SUFFIX = { 1: 'st', 2: 'nd', 3: 'rd' };
 
 // Course layout as plain data (game units; the course is W x H).
@@ -23,12 +27,14 @@ const HOLES = [
   { tee: { x: 1000, y: 9400 }, cup: { x: 6200, y: 500 },
     walls: [{ x: 2000, y: 5000, w: 200, h: 1400, tall: true }, { x: 4400, y: 1800, w: 200, h: 1400, tall: true }],
     bumpers: [{ x: 3200, y: 3000, r: 180 }, { x: 5800, y: 4000, r: 200 }],
-    ramps: [], gaps: [{ x: 60, y: 7800, w: 7080, h: 600, kind: 'stream' }], landing: null,
+    ramps: [{ x: 60, y: 6200, w: 7080, h: 1400, top: 0, bottom: 1.2, slide: true }],
+    gaps: [{ x: 60, y: 7800, w: 7080, h: 600, kind: 'stream' }], landing: null,
     movers: [{ kind: 'boat', y: 8100, x0: 200, x1: 7000, speed: 14, r: 90 }] },
   { tee: { x: 3600, y: 10300 }, cup: { x: 3600, y: 450 },
     walls: [{ x: 1200, y: 4000, w: 200, h: 1600, tall: true }, { x: 5400, y: 2400, w: 200, h: 1600, tall: true }],
     bumpers: [{ x: 2400, y: 7200, r: 170 }, { x: 4900, y: 5000, r: 150 }],
-    ramps: [], gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
+    ramps: [{ x: 60, y: 4200, w: 7080, h: 1400, top: 0.9, bottom: 0, slide: false }],
+    gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
     movers: [{ kind: 'train', y: 6200, h: 260, w: 900, x0: -900, x1: 8100, speed: 26 }] },
   { tee: { x: 3600, y: 9300 }, cup: { x: 3600, y: 700 },
     walls: [{ x: 5000, y: 4800, w: 200, h: 1200, tall: true }],
@@ -39,9 +45,20 @@ const HOLES = [
   { tee: { x: 600, y: 10300 }, cup: { x: 6600, y: 500 },
     walls: [{ x: 2600, y: 9200, w: 200, h: 900, tall: true }, { x: 4800, y: 6800, w: 200, h: 900, tall: true }],
     bumpers: [{ x: 1800, y: 6200, r: 200 }, { x: 5600, y: 2300, r: 170 }],
-    ramps: [], gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
+    ramps: [{ x: 4200, y: 6000, w: 3000, h: 1400, top: 0, bottom: 1.0, slide: true }],
+    gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
     landing: null, movers: [] }
 ];
+
+// Trees: round-canopy obstacles along both sides of each hole. They stay off the gaps, the tee and the cup.
+HOLES.forEach((h, i) => {
+  [900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6300, 6900, 7500, 8100, 8700, 9300].forEach((y, k) => {
+    if (Math.abs(y - h.tee.y) < 800 || Math.abs(y - h.cup.y) < 800) return;
+    if (h.gaps.some(g => y > g.y - 260 && y < g.y + g.h + 260)) return;
+    const x = (k + i) % 2 ? 600 + ((i * 260) % 500) : 6300 - ((i * 310) % 500);
+    h.bumpers.push({ x, y, r: 130, kind: 'tree' });
+  });
+});
 
 const $ = id => document.getElementById(id);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -73,6 +90,8 @@ const G = {
   shotStart: null,
   inGap: -1,
   time: 0,
+  sim: false,
+  replay: null,
   pendingReward: 0,
   claimed: false
 };
@@ -83,6 +102,7 @@ function showScreen(id) {
 
 let toastTimer = null;
 function flash(msg) {
+  if (G.sim) return;
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -91,9 +111,11 @@ function flash(msg) {
 }
 
 function makeBots() {
-  return BOT_NAMES.map(name => ({
+  return BOT_NAMES.map((name, k) => ({
     name,
-    holes: PARS.map(p => Math.max(1, p + pick([-1, 0, 0, 1, 1, 2])))
+    skill: BOT_SKILLS[k],
+    paths: [],
+    holes: []
   }));
 }
 
@@ -108,7 +130,41 @@ function startRound() {
   loadHole(0);
 }
 
+// AI competitors play each hole on the real course with the same physics: each shot aims at the cup with some
+// error and a little power variation, and the bot keeps shooting until its ball drops in (10 strokes at most).
+function simulateBot(bot, i) {
+  const hole = HOLES[i];
+  const saved = { ball: G.ball, shotStart: G.shotStart, state: G.state, inGap: G.inGap, hole: G.hole };
+  G.hole = hole; G.sim = true; G.inGap = -1;
+  let strokes = 0, sunk = false;
+  let pos = { x: hole.tee.x, y: hole.tee.y };
+  const path = [{ x: pos.x, y: pos.y }];
+  const wander = 1 - bot.skill;
+  while (strokes < 10 && !sunk) {
+    strokes++;
+    const dx = hole.cup.x - pos.x, dy = hole.cup.y - pos.y;
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * (0.1 + wander * 1.2);
+    const power = clamp(dist / 3000 * (1 + (Math.random() - 0.5) * (0.1 + wander * 0.8)), 0.3, 1);
+    G.ball = { x: pos.x, y: pos.y, vx: Math.cos(ang) * power * MAX_SPEED, vy: Math.sin(ang) * power * MAX_SPEED, sunk: false };
+    G.shotStart = { x: pos.x, y: pos.y };
+    G.state = 'moving';
+    for (let f = 0; f < 6000 && G.state === 'moving'; f++) {
+      stepBall();
+      if (path.length < 6000) path.push({ x: G.ball.x, y: G.ball.y });
+    }
+    sunk = G.state === 'sunk';
+    pos = { x: G.ball.x, y: G.ball.y };
+    // quarter-second pause (15 frames at 60 fps) before the next shot
+    if (!sunk && strokes < 10) for (let f = 0; f < 15 && path.length < 6000; f++) path.push({ x: pos.x, y: pos.y });
+  }
+  Object.assign(G, { ball: saved.ball, shotStart: saved.shotStart, state: saved.state, inGap: saved.inGap, hole: saved.hole, sim: false });
+  bot.holes[i] = strokes;
+  bot.paths[i] = path;
+}
+
 function loadHole(i) {
+  G.replay = null;
   G.holeIndex = i;
   G.hole = HOLES[i];
   G.ball = { x: G.hole.tee.x, y: G.hole.tee.y, vx: 0, vy: 0, sunk: false };
@@ -116,8 +172,10 @@ function loadHole(i) {
   G.inGap = -1;
   G.shotStart = { x: G.ball.x, y: G.ball.y };
   G.state = 'aim';
+  G.bots.forEach(b => simulateBot(b, i));
   updateHud();
   flash('Hole ' + (i + 1) + ' · Par ' + PARS[i]);
+  G.replay = { t: 0 };   // the bots start playing from the tee with you
 }
 
 // dirX / dirY are in game coordinates (dirY grows toward the tee).
@@ -146,6 +204,7 @@ function currentPlace() {
 }
 
 function updateHud() {
+  if (G.sim) return;
   const p = ordinal(currentPlace());
   $('placeNum').textContent = p.num;
   $('placeSup').textContent = p.suf;
@@ -253,6 +312,7 @@ function onSink() {
   G.state = 'sunk';
   b.x = G.hole.cup.x; b.y = G.hole.cup.y;
   b.vx = 0; b.vy = 0; b.sunk = true;
+  if (G.sim) return;
   G.myHoles.push(G.strokes);
   const par = PARS[G.holeIndex];
   const label = G.strokes === 1 ? 'Hole in one!'
@@ -271,8 +331,8 @@ function checkCup() {
   const dx = c.x - b.x, dy = c.y - b.y;
   const d = Math.hypot(dx, dy);
   const speed = Math.hypot(b.vx, b.vy);
-  if (d < CUP_R && speed < 27) { onSink(); return true; }
-  if (d < CUP_R * 1.8 && speed < 15) {   // gentle pull toward the cup
+  if (d < CUP_R && speed < 40) { onSink(); return true; }
+  if (d < CUP_R * 1.8 && speed < 22) {   // gentle pull toward the cup
     b.vx += dx * 0.01;
     b.vy += dy * 0.01;
   }
@@ -305,8 +365,9 @@ function stepBall() {
     if (checkCup()) return;
   }
   applySlope();
-  G.ball.vx *= FRICTION;
-  G.ball.vy *= FRICTION;
+  const friction = Math.hypot(G.ball.vx, G.ball.vy) < SLOW_SPEED ? SLOW_FRICTION : FRICTION;
+  G.ball.vx *= friction;
+  G.ball.vy *= friction;
   if (Math.hypot(G.ball.vx, G.ball.vy) < STOP_SPEED) {
     G.ball.vx = 0; G.ball.vy = 0;
     G.state = 'aim';
@@ -373,6 +434,17 @@ $('claimBtn').addEventListener('click', () => {
   $('claimBtn').disabled = true;
   $('claimBtn').textContent = 'Claimed';
 });
+// Test-only skip: the hole counts as par and play moves on. Ignored while a hole is already finishing.
+function skipHole() {
+  if (G.state === 'sunk' || G.state === 'done') return;
+  G.myHoles.push(PARS[G.holeIndex]);
+  G.state = 'sunk';
+  flash('Skipped (par)');
+  updateHud();
+  if (G.holeIndex + 1 >= HOLES.length) finishRound();
+  else loadHole(G.holeIndex + 1);
+}
+$('skipBtn').addEventListener('click', skipHole);
 $('againBtn').addEventListener('click', startRound);
 $('backBtn').addEventListener('click', startRound);
 
