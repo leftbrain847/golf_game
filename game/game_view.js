@@ -109,6 +109,20 @@ function makeCactus(x, z) {
   scene.add(g);
 }
 
+// A round-canopy tree: trunk plus a faceted canopy. s scales it; x, z place it.
+function makeTree(s, x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 2.4 * s, 8), rockMat(0x6b4a2b));
+  trunk.position.y = 1.2 * s;
+  const canopy = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 * s, 0), rockMat(pick([0x3f7d3a, 0x4e8a3f, 0x2f6b33])));
+  canopy.position.y = 2.8 * s;
+  canopy.scale.y = 0.85;
+  g.add(trunk, canopy);
+  g.position.set(x, 0, z);
+  g.rotation.y = rnd(0, Math.PI * 2);
+  return g;
+}
+
 function rockMat(c) {
   return new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
 }
@@ -168,6 +182,20 @@ function buildScenery() {
     const x = rnd(-90, 90), z = rnd(-120, 110);
     if (insideCourse(x, z, 4)) continue;
     place(new THREE.DodecahedronGeometry(rnd(0.3, 0.6), 0), rockMat(pick([0x6f8a3a, 0x859a48, 0x5e7a33])), x, 0.25, z);
+  }
+
+  // rolling hills and trees outside the rim
+  for (let i = 0; i < 40; i++) {
+    const x = rnd(-150, 150), z = rnd(-200, 160);
+    if (insideCourse(x, z, 30)) continue;
+    const r = rnd(12, 30), hgt = rnd(3, 8);
+    const hill = place(new THREE.SphereGeometry(r, 14, 10), rockMat(pick([0xb9854f, 0xa97345, 0xc9a06a])), x, 0, z);
+    hill.scale.y = hgt / r;
+  }
+  for (let i = 0; i < 120; i++) {
+    const x = rnd(-170, 170), z = rnd(-220, 170);
+    if (insideCourse(x, z, 6)) continue;
+    scene.add(makeTree(rnd(0.8, 1.5), x, z));
   }
 
   // cacti with arms
@@ -373,6 +401,7 @@ function buildHole() {
   });
 
   hole.bumpers.forEach(b => {
+    if (b.kind === 'tree') { holeGroup.add(makeTree(b.r * S, toX(b.x), toZ(b.y))); return; }
     const m = new THREE.Mesh(
       new THREE.IcosahedronGeometry(b.r * S, 0),
       new THREE.MeshStandardMaterial({ color: 0xb84f27, flatShading: true, roughness: 0.8 })
@@ -558,45 +587,47 @@ function syncScene() {
   }
 }
 
-// Pull-back ribbon, in 3D on the ground: it starts at the ball's width, pinches in the middle as the pull grows,
-// and returns to the ball's width at the thumb end. Colour runs green (gentle) to red (full power).
-const PULL_SEG = 16;
-const pullGeo = new THREE.BufferGeometry();
-pullGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((PULL_SEG + 1) * 2 * 3), 3));
-const pullIdx = [];
-for (let i = 0; i < PULL_SEG; i++) { const k = i * 2; pullIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-pullGeo.setIndex(pullIdx);
-const pullMat = new THREE.MeshStandardMaterial({ color: 0x7fd34a, side: THREE.DoubleSide, roughness: 0.4 });
-const pullMesh = new THREE.Mesh(pullGeo, pullMat);
-pullMesh.visible = false;
-pullMesh.frustumCulled = false;
-scene.add(pullMesh);
+// Pull-back ribbon in 3D: segments of flat-shaded blocks that start at the ball's width, pinch in the middle as
+// the pull grows, and end in a rounded cap at the thumb. Colour runs green (gentle) to red (full power).
+const PULL_SEG = 14;
+const pullGroup = new THREE.Group();
+pullGroup.visible = false;
+scene.add(pullGroup);
+const pullMat = new THREE.MeshStandardMaterial({ color: 0x7fd34a, roughness: 0.5, flatShading: true });
+const pullSegs = [];
+for (let i = 0; i < PULL_SEG; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 1), pullMat);
+  pullGroup.add(m);
+  pullSegs.push(m);
+}
+const pullCap = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), pullMat);
+pullGroup.add(pullCap);
 
 function updateMeter() {
   const show = dragging && G.state === 'aim' && !G.ball.sunk;
-  pullMesh.visible = show;
+  pullGroup.visible = show;
   if (!show) return;
   const sx = dragStart.x - dragNow.x, sy = dragStart.y - dragNow.y;
   const power = Math.min(Math.hypot(sx, sy) / MAX_DRAG, 1);
   const d = screenToGround(sx, sy);
   const dl = Math.hypot(d.x, d.z) || 1;
   const ux = -d.x / dl, uz = -d.z / dl;        // pull side: opposite the shot direction
-  const px = -uz, pz = ux;                     // perpendicular to the pull
   const bx = toX(G.ball.x), bz = toZ(G.ball.y);
   const L = Math.max(power * 3, 0.001);
   const Dw = BALL_R * S * 2;                   // ball diameter in scene units
-  const y = groundHeight(G.ball.x, G.ball.y) + 0.03;
-  const pos = pullGeo.attributes.position.array;
-  for (let i = 0; i <= PULL_SEG; i++) {
-    const t = i / PULL_SEG;
-    const cx = bx + ux * L * t, cz = bz + uz * L * t;
-    const w = Dw * (1 - 0.7 * power * Math.sin(Math.PI * t)) / 2;
-    pos[i * 6] = cx + px * w;     pos[i * 6 + 1] = y; pos[i * 6 + 2] = cz + pz * w;
-    pos[i * 6 + 3] = cx - px * w; pos[i * 6 + 4] = y; pos[i * 6 + 5] = cz - pz * w;
+  const y = groundHeight(G.ball.x, G.ball.y) + 0.09;
+  const halfW = t => Dw * (1 - 0.7 * power * Math.sin(Math.PI * t)) / 2;
+  const theta = Math.atan2(-uz, ux);
+  for (let i = 0; i < PULL_SEG; i++) {
+    const t0 = i / PULL_SEG, t1 = (i + 1) / PULL_SEG, tm = (t0 + t1) / 2;
+    const seg = pullSegs[i];
+    seg.position.set(bx + ux * L * tm, y, bz + uz * L * tm);
+    seg.rotation.set(0, theta, 0);
+    seg.scale.set(L / PULL_SEG * 1.02, 1, halfW(t0) + halfW(t1));
   }
-  pullGeo.attributes.position.needsUpdate = true;
-  pullGeo.computeVertexNormals();
-  pullMat.color.setHSL((1 - power) * 0.33, 0.75, 0.52);
+  pullCap.position.set(bx + ux * L, y, bz + uz * L);
+  pullCap.scale.setScalar(halfW(1));
+  pullMat.color.setHSL((1 - power) * 0.33, 0.7, 0.5);
 }
 
 function animateScenery() {

@@ -1,8 +1,8 @@
 // Golf Game: rules, physics, scoring and HUD. Drawing lives in game_view.js.
 const W = 7200, H = 10800, MARGIN = 60;
 const BALL_R = 40, CUP_R = 60, RING_R = 200;
-const MAX_DRAG = 170, MAX_SPEED = 72, FRICTION = 0.984, BOUNCE = 0.72;
-const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 600;
+const MAX_DRAG = 170, MAX_SPEED = 110, FRICTION = 0.984, BOUNCE = 0.72;
+const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 54, SLOPE_PULL = 600;
 // Below SLOW_SPEED the ball loses speed faster, so the last dribbles don't drag on.
 const SLOW_SPEED = 8, SLOW_FRICTION = 0.9;
 const PARS = [4, 4, 5, 4, 5];
@@ -31,7 +31,8 @@ const HOLES = [
   { tee: { x: 3600, y: 10300 }, cup: { x: 3600, y: 450 },
     walls: [{ x: 1200, y: 4000, w: 200, h: 1600, tall: true }, { x: 5400, y: 2400, w: 200, h: 1600, tall: true }],
     bumpers: [{ x: 2400, y: 7200, r: 170 }, { x: 4900, y: 5000, r: 150 }],
-    ramps: [], gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
+    ramps: [{ x: 60, y: 4200, w: 7080, h: 1400, top: 0.9, bottom: 0, slide: false }],
+    gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
     movers: [{ kind: 'train', y: 6200, h: 260, w: 900, x0: -900, x1: 8100, speed: 26 }] },
   { tee: { x: 3600, y: 9300 }, cup: { x: 3600, y: 700 },
     walls: [{ x: 5000, y: 4800, w: 200, h: 1200, tall: true }],
@@ -46,6 +47,16 @@ const HOLES = [
     gaps: [{ x: 0, y: 8000, w: 3000, h: 500, kind: 'canyon' }, { x: 0, y: 4200, w: 4200, h: 500, kind: 'canyon' }],
     landing: null, movers: [] }
 ];
+
+// Trees: round-canopy obstacles along both sides of each hole. They stay off the gaps, the tee and the cup.
+HOLES.forEach((h, i) => {
+  [1200, 2800, 4400, 6000, 7600].forEach((y, k) => {
+    if (Math.abs(y - h.tee.y) < 800 || Math.abs(y - h.cup.y) < 800) return;
+    if (h.gaps.some(g => y > g.y - 260 && y < g.y + g.h + 260)) return;
+    const x = (k + i) % 2 ? 600 + ((i * 260) % 500) : 6300 - ((i * 310) % 500);
+    h.bumpers.push({ x, y, r: 130, kind: 'tree' });
+  });
+});
 
 const $ = id => document.getElementById(id);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -275,8 +286,8 @@ function checkCup() {
   const dx = c.x - b.x, dy = c.y - b.y;
   const d = Math.hypot(dx, dy);
   const speed = Math.hypot(b.vx, b.vy);
-  if (d < CUP_R && speed < 27) { onSink(); return true; }
-  if (d < CUP_R * 1.8 && speed < 15) {   // gentle pull toward the cup
+  if (d < CUP_R && speed < 40) { onSink(); return true; }
+  if (d < CUP_R * 1.8 && speed < 22) {   // gentle pull toward the cup
     b.vx += dx * 0.01;
     b.vy += dy * 0.01;
   }
