@@ -692,7 +692,7 @@ function updateReplay() {
   G.bots.forEach((b, k) => {
     const path = b.paths[G.holeIndex] || [];
     if (!path.length) return;
-    const pt = path[Math.min(Math.floor(G.replay.t / 2), path.length - 1)];
+    const pt = path[Math.min(Math.floor(G.replay.t), path.length - 1)];   // one recorded frame per rendered frame
     const off = (k - 1.5) * 150;          // bots start side by side with you at the tee
     const x = pt.x + off, y = pt.y;
     const m = botBalls[k];

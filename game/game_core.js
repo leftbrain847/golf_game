@@ -151,10 +151,12 @@ function simulateBot(bot, i) {
     G.state = 'moving';
     for (let f = 0; f < 6000 && G.state === 'moving'; f++) {
       stepBall();
-      if (path.length < 3000) path.push({ x: G.ball.x, y: G.ball.y });
+      if (path.length < 6000) path.push({ x: G.ball.x, y: G.ball.y });
     }
     sunk = G.state === 'sunk';
     pos = { x: G.ball.x, y: G.ball.y };
+    // quarter-second pause (15 frames at 60 fps) before the next shot
+    if (!sunk && strokes < 10) for (let f = 0; f < 15 && path.length < 6000; f++) path.push({ x: pos.x, y: pos.y });
   }
   Object.assign(G, { ball: saved.ball, shotStart: saved.shotStart, state: saved.state, inGap: saved.inGap, hole: saved.hole, sim: false });
   bot.holes[i] = strokes;
