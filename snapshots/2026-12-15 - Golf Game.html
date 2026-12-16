@@ -162,27 +162,27 @@ const ORDINAL_SUFFIX = { 1: 'st', 2: 'nd', 3: 'rd' };
 // slide: true makes the ball roll downhill. gaps: canyon or stream, cleared only at REQUIRED_SPEED.
 // movers: a train runs a track and a boat sails a stream; both push the ball.
 const HOLES = [
-  { tee: { x: 3600, y: 10200 }, cup: { x: 3600, y: 700 },
+  { tee: { x: 3600, y: 8200 }, cup: { x: 3600, y: 700 },
     walls: [], bumpers: [{ x: 2400, y: 4400, r: 160 }, { x: 4800, y: 3400, r: 160 }],
     ramps: [{ x: 60, y: 6600, w: 7080, h: 1300, top: 0.6, bottom: 0, slide: false }],
     gaps: [{ x: 60, y: 5700, w: 7080, h: 700, kind: 'canyon' }],
     landing: { x: 60, y: 2600, w: 7080, h: 3000 },
     movers: [] },
-  { tee: { x: 1000, y: 10300 }, cup: { x: 6200, y: 500 },
-    walls: [{ x: 2000, y: 8200, w: 200, h: 1400, tall: true }, { x: 4400, y: 1800, w: 200, h: 1400, tall: true }],
-    bumpers: [{ x: 3200, y: 7000, r: 180 }, { x: 5800, y: 2600, r: 200 }],
-    ramps: [], gaps: [{ x: 60, y: 4900, w: 7080, h: 600, kind: 'stream' }], landing: null,
-    movers: [{ kind: 'boat', y: 5200, x0: 200, x1: 7000, speed: 14, r: 90 }] },
+  { tee: { x: 1000, y: 9400 }, cup: { x: 6200, y: 500 },
+    walls: [{ x: 2000, y: 5000, w: 200, h: 1400, tall: true }, { x: 4400, y: 1800, w: 200, h: 1400, tall: true }],
+    bumpers: [{ x: 3200, y: 3000, r: 180 }, { x: 5800, y: 4000, r: 200 }],
+    ramps: [], gaps: [{ x: 60, y: 7800, w: 7080, h: 600, kind: 'stream' }], landing: null,
+    movers: [{ kind: 'boat', y: 8100, x0: 200, x1: 7000, speed: 14, r: 90 }] },
   { tee: { x: 3600, y: 10300 }, cup: { x: 3600, y: 450 },
     walls: [{ x: 1200, y: 4000, w: 200, h: 1600, tall: true }, { x: 5400, y: 2400, w: 200, h: 1600, tall: true }],
     bumpers: [{ x: 2400, y: 7200, r: 170 }, { x: 4900, y: 5000, r: 150 }],
     ramps: [], gaps: [{ x: 60, y: 8400, w: 7080, h: 500, kind: 'canyon' }], landing: null,
     movers: [{ kind: 'train', y: 6200, h: 260, w: 900, x0: -900, x1: 8100, speed: 26 }] },
-  { tee: { x: 3600, y: 10400 }, cup: { x: 3600, y: 700 },
-    walls: [{ x: 2000, y: 7000, w: 200, h: 1200, tall: true }],
-    bumpers: [{ x: 4000, y: 8400, r: 200 }, { x: 1800, y: 5600, r: 180 }],
+  { tee: { x: 3600, y: 9300 }, cup: { x: 3600, y: 700 },
+    walls: [{ x: 5000, y: 4800, w: 200, h: 1200, tall: true }],
+    bumpers: [{ x: 4000, y: 6800, r: 200 }, { x: 1800, y: 5600, r: 180 }],
     ramps: [{ x: 60, y: 600, w: 7080, h: 10200, top: 0, bottom: 2.0, slide: true }],
-    gaps: [{ x: 60, y: 3800, w: 7080, h: 500, kind: 'canyon' }], landing: null,
+    gaps: [{ x: 60, y: 8000, w: 7080, h: 500, kind: 'canyon' }], landing: null,
     movers: [] },
   { tee: { x: 600, y: 10300 }, cup: { x: 6600, y: 500 },
     walls: [{ x: 2600, y: 9200, w: 200, h: 900, tall: true }, { x: 4800, y: 6800, w: 200, h: 900, tall: true }],
@@ -1008,7 +1008,6 @@ function animateScenery() {
 function frame() {
   if (!G.paused) G.time++;
   if (G.state === 'moving' && !G.paused) stepBall();
-  else if (G.state === 'aim' && !G.paused && !G.ball.sunk) collideMovers();
   if (builtKey !== G.roundId + '_' + G.holeIndex) buildHole();
   syncScene();
   animateScenery();

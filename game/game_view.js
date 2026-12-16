@@ -478,7 +478,6 @@ function animateScenery() {
 function frame() {
   if (!G.paused) G.time++;
   if (G.state === 'moving' && !G.paused) stepBall();
-  else if (G.state === 'aim' && !G.paused && !G.ball.sunk) collideMovers();
   if (builtKey !== G.roundId + '_' + G.holeIndex) buildHole();
   syncScene();
   animateScenery();
