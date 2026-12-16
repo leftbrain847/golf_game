@@ -23,7 +23,7 @@ courseEl.insertBefore(renderer.domElement, courseEl.firstChild);
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#8ec5f2');
+scene.background = new THREE.Color('#b6dcf7');
 scene.fog = new THREE.Fog('#f0d3a4', 60, 220);
 scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x7a5a34, 0.6));
 const sun = new THREE.DirectionalLight(0xffffff, 0.55);
@@ -53,13 +53,13 @@ const tileCanvas = document.createElement('canvas');
 tileCanvas.width = tileCanvas.height = 128;
 const tg = tileCanvas.getContext('2d');
 for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) {
-  tg.fillStyle = (r + c) % 2 ? '#748a22' : '#8da32b';
+  tg.fillStyle = (r + c) % 2 ? '#6f9a3c' : '#77a444';
   tg.fillRect(c * 64, r * 64, 64, 64);
 }
 const turfTex = new THREE.CanvasTexture(tileCanvas);
 turfTex.wrapS = turfTex.wrapT = THREE.RepeatWrapping;
 const COURSE_W = (W - 2 * MARGIN) * S, COURSE_D = (H - 2 * MARGIN) * S;
-turfTex.repeat.set(COURSE_W / 1.2, COURSE_D / 1.2);
+turfTex.repeat.set(COURSE_W / 3, COURSE_D / 3);
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(COURSE_W, COURSE_D),
   new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.9 })
@@ -573,16 +573,17 @@ function updateMeter() {
   const bs = ballScreen();
   const sx = dragStart.x - dragNow.x, sy = dragStart.y - dragNow.y;
   const power = Math.min(Math.hypot(sx, sy) / MAX_DRAG, 1);
-  const col = 'hsl(' + (120 * (1 - power)) + ',90%,50%)';
+  const col = 'hsl(' + (120 * (1 - power)) + ',75%,52%)';
   meterLine.setAttribute('x1', bs.x);
   meterLine.setAttribute('y1', bs.y);
   meterLine.setAttribute('x2', dragNow.x);
   meterLine.setAttribute('y2', dragNow.y);
   meterLine.setAttribute('stroke', col);
-  meterLine.setAttribute('stroke-width', 6 + 12 * power);
+  meterLine.setAttribute('stroke-width', 3 + 5 * power);
   meterThumb.setAttribute('cx', dragNow.x);
   meterThumb.setAttribute('cy', dragNow.y);
   meterThumb.setAttribute('fill', col);
+  meterThumb.setAttribute('r', 9);
 }
 
 function animateScenery() {
