@@ -644,6 +644,41 @@ function updateMeter() {
   pullMat.color.setHSL((1 - power) * 0.33, 0.7, 0.5);
 }
 
+// Bot balls: after you sink a hole, each bot's recorded shots play out on the course in its colour.
+const botBalls = [];
+function ensureBotBalls() {
+  if (botBalls.length === G.bots.length) return;
+  botBalls.length = 0;
+  G.bots.forEach((b, k) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * S, 20, 14),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(BOT_COLORS[k]), roughness: 0.35 }));
+    m.visible = false;
+    scene.add(m);
+    botBalls.push(m);
+  });
+}
+
+function botHeight(x, y) {
+  const g = G.hole.gaps.find(q => inBox(q, x, y));
+  const arc = g ? 0.3 + 1.4 * Math.sin(Math.PI * clamp((y - g.y) / g.h, 0, 1)) : 0;
+  return groundHeight(x, y) + arc + BALL_R * S;
+}
+
+function updateReplay() {
+  ensureBotBalls();
+  botBalls.forEach(m => { m.visible = false; });
+  if (!G.replay) return;
+  G.replay.t++;
+  G.bots.forEach((b, k) => {
+    const path = b.paths[G.holeIndex] || [];
+    if (!path.length) return;
+    const pt = path[Math.min(Math.floor(G.replay.t * 3), path.length - 1)];
+    const m = botBalls[k];
+    m.visible = true;
+    m.position.set(toX(pt.x), botHeight(pt.x, pt.y), toZ(pt.y));
+  });
+}
+
 function animateScenery() {
   animated.clouds.forEach(c => {
     c.position.x += c.userData.speed;
@@ -666,6 +701,7 @@ function frame() {
   if (builtKey !== G.roundId + '_' + G.holeIndex) buildHole();
   syncScene();
   updateMeter();
+  updateReplay();
   animateScenery();
   updateCamera();
   if (courseEl.classList.contains('active')) renderer.render(scene, camera);

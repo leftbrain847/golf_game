@@ -9,6 +9,8 @@ const PARS = [4, 4, 5, 4, 5];
 const REWARDS = [75, 50, 30, 20, 10];
 const BOT_NAMES = ['Rex', 'Sky', 'Mo', 'Kit'];
 const BOT_COLORS = ['#e0703a', '#8a5cd6', '#2fb38a', '#d9466b'];
+// Bot skill runs from strong to weak: it sets how far each shot's aim and power wander.
+const BOT_SKILLS = [0.95, 0.6, 0.35, 0.15];
 const ORDINAL_SUFFIX = { 1: 'st', 2: 'nd', 3: 'rd' };
 
 // Course layout as plain data (game units; the course is W x H).
@@ -89,6 +91,7 @@ const G = {
   inGap: -1,
   time: 0,
   sim: false,
+  replay: null,
   pendingReward: 0,
   claimed: false
 };
@@ -108,8 +111,10 @@ function flash(msg) {
 }
 
 function makeBots() {
-  return BOT_NAMES.map(name => ({
+  return BOT_NAMES.map((name, k) => ({
     name,
+    skill: BOT_SKILLS[k],
+    paths: [],
     holes: []
   }));
 }
@@ -133,24 +138,31 @@ function simulateBot(bot, i) {
   G.hole = hole; G.sim = true; G.inGap = -1;
   let strokes = 0, sunk = false;
   let pos = { x: hole.tee.x, y: hole.tee.y };
+  const path = [{ x: pos.x, y: pos.y }];
+  const wander = 1 - bot.skill;
   while (strokes < 10 && !sunk) {
     strokes++;
     const dx = hole.cup.x - pos.x, dy = hole.cup.y - pos.y;
     const dist = Math.hypot(dx, dy);
-    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.3;
-    const power = clamp(dist / 3000 * (0.9 + Math.random() * 0.2), 0.3, 1);
+    const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * (0.1 + wander * 1.2);
+    const power = clamp(dist / 3000 * (1 + (Math.random() - 0.5) * (0.1 + wander * 0.8)), 0.3, 1);
     G.ball = { x: pos.x, y: pos.y, vx: Math.cos(ang) * power * MAX_SPEED, vy: Math.sin(ang) * power * MAX_SPEED, sunk: false };
     G.shotStart = { x: pos.x, y: pos.y };
     G.state = 'moving';
-    for (let f = 0; f < 6000 && G.state === 'moving'; f++) stepBall();
+    for (let f = 0; f < 6000 && G.state === 'moving'; f++) {
+      stepBall();
+      if (path.length < 3000) path.push({ x: G.ball.x, y: G.ball.y });
+    }
     sunk = G.state === 'sunk';
     pos = { x: G.ball.x, y: G.ball.y };
   }
   Object.assign(G, { ball: saved.ball, shotStart: saved.shotStart, state: saved.state, inGap: saved.inGap, hole: saved.hole, sim: false });
   bot.holes[i] = strokes;
+  bot.paths[i] = path;
 }
 
 function loadHole(i) {
+  G.replay = null;
   G.holeIndex = i;
   G.hole = HOLES[i];
   G.ball = { x: G.hole.tee.x, y: G.hole.tee.y, vx: 0, vy: 0, sunk: false };
@@ -305,10 +317,13 @@ function onSink() {
     : G.strokes === par ? 'Par!' : 'Sunk it!';
   flash(label);
   updateHud();
+  const longest = Math.max(0, ...G.bots.map(bt => (bt.paths[G.holeIndex] || []).length));
+  G.replay = { t: 0 };
   setTimeout(() => {
+    G.replay = null;
     if (G.holeIndex + 1 >= HOLES.length) finishRound();
     else loadHole(G.holeIndex + 1);
-  }, 1500);
+  }, Math.min(12000, 1200 + longest * 1000 / 60 / 3));
 }
 
 function checkCup() {
