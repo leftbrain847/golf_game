@@ -1,16 +1,14 @@
-
 // Scene units: 1 unit = 100 game units. Physics stays in game units (game_core.js).
 const S = 1 / 100;
-const RAMP_RISE = 0.25;        // ramp height at the gap side
-const GAP_FLY_HEIGHT = 0.3;    // ball height while clearing the gap
+const GAP_FLY_HEIGHT = 0.3;    // ball height while clearing a gap
 const AIM_RADIUS = 160;        // px around the ball that starts an aim swipe
 const RING_SEGMENTS = 16;
-const CAM_DIST = 4.5, PHI_MIN = 0.35, PHI_MAX = 1.3;
+const CAM_DIST = 10, PHI_MIN = 0.35, PHI_MAX = 1.3;
 
 const toX = gx => (gx - W / 2) * S;
 const toZ = gy => (gy - H / 2) * S;
-const inRect = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-const rampT = (ramp, gy) => clamp((gy - ramp.y) / ramp.h, 0, 1);
+const inBox = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+const rnd = (a, b) => a + Math.random() * (b - a);
 
 let yaw = 0;      // camera orbit around the ball (radians)
 let phi = 0.7;    // camera pitch above the ground (radians)
@@ -23,10 +21,10 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 const courseEl = $('course');
 courseEl.insertBefore(renderer.domElement, courseEl.firstChild);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8ec5f2');
-scene.fog = new THREE.Fog('#e2b98a', 12, 30);
+scene.fog = new THREE.Fog('#f0d3a4', 60, 220);
 scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x7a5a34, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.0);
 sun.position.set(3, 8, 4);
@@ -42,27 +40,13 @@ function addBox(w, h, d, color, x, y, z, parent = scene) {
   return m;
 }
 
-// Surrounding sand and scenery
 const sand = new THREE.Mesh(
-  new THREE.PlaneGeometry(80, 80),
+  new THREE.PlaneGeometry(600, 600),
   new THREE.MeshStandardMaterial({ color: 0xe2b98a, roughness: 1 })
 );
 sand.rotation.x = -Math.PI / 2;
 sand.position.y = -0.02;
 scene.add(sand);
-
-addBox(2.6, 2.4, 2.2, 0xc4612f, -4.5, 1.2, -9);
-addBox(2.2, 3.6, 2.0, 0xd46f3a, -1.5, 1.8, -11);
-addBox(2.4, 2.0, 2.8, 0xb5532a, 3.8, 1.0, -8.5);
-addBox(2.0, 2.8, 2.4, 0xa84c26, 7.5, 1.4, -6);
-[[-4.6, -2], [4.6, -3.2]].forEach(([x, z]) => {
-  const c = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.14, 1, 10),
-    new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 0.9 })
-  );
-  c.position.set(x, 0.5, z);
-  scene.add(c);
-});
 
 // Checkered turf: one 2x2 texture tile covers 1.2 scene units
 const tileCanvas = document.createElement('canvas');
@@ -97,6 +81,95 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0x6b3d24, roughness: 0.8 
   scene.add(m);
 });
 
+/* ---------- scenery (procedural, original shapes; outside the course rim) ---------- */
+
+const animated = { clouds: [], birds: [] };
+
+function makeCactus(x, z) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 0.9, flatShading: true });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 3, 10), mat);
+  trunk.position.y = 1.5;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), mat);
+  arm.position.set(0.5, 1.8, 0);
+  arm.rotation.z = Math.PI / 2;
+  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.9, 8), mat);
+  stub.position.set(1.0, 2.4, 0);
+  g.add(trunk, arm, stub);
+  g.position.set(x, 0, z);
+  g.rotation.y = rnd(0, Math.PI);
+  scene.add(g);
+}
+
+function buildScenery() {
+  // sun
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }));
+  sunMesh.position.set(-120, 110, -260);
+  scene.add(sunMesh);
+
+  // mountain ring beyond the rim
+  const mtnColors = [0x9a5a3a, 0xb06a44, 0x7e4a33];
+  for (let i = 0; i < 26; i++) {
+    const r = rnd(18, 42), h = rnd(30, 70);
+    const m = new THREE.Mesh(
+      new THREE.ConeGeometry(r, h, 6),
+      new THREE.MeshStandardMaterial({ color: mtnColors[i % 3], flatShading: true, roughness: 0.9 })
+    );
+    const a = i / 26 * Math.PI * 2 + rnd(-0.1, 0.1);
+    const d = rnd(110, 200);
+    m.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d * 1.3);
+    scene.add(m);
+  }
+
+  // mesas and cliffs just outside the rim
+  for (let i = 0; i < 10; i++) {
+    const x = rnd(-90, 90), z = rnd(-120, 120);
+    if (Math.abs(x) < COURSE_W / 2 + 6 && Math.abs(z) < COURSE_D / 2 + 6) continue;
+    addBox(rnd(6, 12), rnd(2, 6), rnd(6, 12), pick([0xc4612f, 0xd46f3a, 0xb5532a]), x, 0, z);
+  }
+
+  // cacti scattered outside the rim
+  for (let i = 0; i < 40; i++) {
+    const x = rnd(-80, 80), z = rnd(-110, 100);
+    if (Math.abs(x) < COURSE_W / 2 + 3 && Math.abs(z) < COURSE_D / 2 + 3) continue;
+    makeCactus(x, z);
+  }
+
+  // clouds drifting across the sky
+  for (let i = 0; i < 7; i++) {
+    const c = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const s = new THREE.Mesh(
+        new THREE.SphereGeometry(rnd(2, 4), 12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1 })
+      );
+      s.position.set(k * 2.2 - 3, rnd(-0.5, 0.5), rnd(-1, 1));
+      c.add(s);
+    }
+    c.position.set(rnd(-200, 200), rnd(40, 60), rnd(-260, 60));
+    c.userData.speed = rnd(0.02, 0.06);
+    scene.add(c);
+    animated.clouds.push(c);
+  }
+
+  // birds circling high above the course
+  for (let i = 0; i < 8; i++) {
+    const b = new THREE.Group();
+    const wl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.4), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+    const wr = wl.clone();
+    wl.position.x = -0.6;
+    wr.position.x = 0.6;
+    b.add(wl, wr);
+    b.userData = {
+      cx: rnd(-120, 120), cz: rnd(-200, -80), R: rnd(40, 80), y: rnd(25, 40),
+      sp: rnd(0.04, 0.08), ph: rnd(0, Math.PI * 2), wl, wr
+    };
+    scene.add(b);
+    animated.birds.push(b);
+  }
+}
+buildScenery();
+
 /* ---------- ball, ring and aim arrow ---------- */
 
 const ballMesh = new THREE.Mesh(
@@ -106,7 +179,7 @@ const ballMesh = new THREE.Mesh(
 scene.add(ballMesh);
 
 const shadowMesh = new THREE.Mesh(
-  new THREE.CircleGeometry(0.16, 20),
+  new THREE.CircleGeometry(BALL_R * S * 1.3, 20),
   new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })
 );
 shadowMesh.rotation.x = -Math.PI / 2;
@@ -117,14 +190,14 @@ scene.add(ringGroup);
 const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 for (let k = 0; k < RING_SEGMENTS; k++) {
   const a = k / RING_SEGMENTS * Math.PI * 2;
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.01, 0.2), dashMat);
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.45), dashMat);
   dash.position.set(Math.cos(a) * RING_R * S, 0, Math.sin(a) * RING_R * S);
   dash.rotation.y = -a;
   ringGroup.add(dash);
 }
 
 const arrowMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.06, 0.02, 1),
+  new THREE.BoxGeometry(0.15, 0.02, 1),
   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
 );
 arrowMesh.visible = false;
@@ -135,6 +208,7 @@ scene.add(arrowMesh);
 const holeGroup = new THREE.Group();
 scene.add(holeGroup);
 let builtKey = '';
+let movingObjs = [];   // {m, o}: trains and boats, moved every frame
 
 function rectPlane(rect, y, color, opacity) {
   const geo = new THREE.PlaneGeometry(rect.w * S, rect.h * S);
@@ -146,31 +220,68 @@ function rectPlane(rect, y, color, opacity) {
   return new THREE.Mesh(geo, mat);
 }
 
-// The ramp is a plane whose height falls from RAMP_RISE at the gap side to zero at the tee side.
-function buildRamp(ramp) {
-  const geo = new THREE.PlaneGeometry(ramp.w * S, ramp.h * S, 1, 10);
+// Ramp surface follows rampHeight() from game_core.js: top at the cup side, bottom at the tee side.
+function buildRamp(r) {
+  const geo = new THREE.PlaneGeometry(r.w * S, r.h * S, 1, 12);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(toX(ramp.x + ramp.w / 2), 0, toZ(ramp.y + ramp.h / 2));
+  geo.translate(toX(r.x + r.w / 2), 0, toZ(r.y + r.h / 2));
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const gy = pos.getZ(i) / S + H / 2;
-    pos.setY(i, RAMP_RISE * (1 - rampT(ramp, gy)));
+    pos.setY(i, rampHeight(r, gy));
   }
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa4c852, roughness: 0.9 }));
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: r.slide ? 0xc9a060 : 0xa4c852, roughness: 0.9
+  }));
+}
+
+function buildTrain(m) {
+  const g = new THREE.Group();
+  const L = m.w * S, D = m.h * S;
+  const cols = [0xc0392b, 0xf1c40f, 0x2c3e50, 0xecf0f1];
+  for (let i = 0; i < 4; i++) {
+    const car = new THREE.Mesh(
+      new THREE.BoxGeometry(L / 4 * 0.92, 0.6, D),
+      new THREE.MeshStandardMaterial({ color: cols[i], flatShading: true })
+    );
+    car.position.set(-L / 2 + (i + 0.5) * L / 4, 0.3, 0);
+    g.add(car);
+  }
+  return g;
+}
+
+function buildBoat() {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.3, 0.7),
+    new THREE.MeshStandardMaterial({ color: 0x8b4a2b, flatShading: true })
+  );
+  hull.position.y = 0.15;
+  const sail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 1.2, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+  );
+  sail.position.set(0, 0.9, 0);
+  g.add(hull, sail);
+  return g;
 }
 
 function buildHole() {
   builtKey = G.roundId + '_' + G.holeIndex;
   while (holeGroup.children.length) holeGroup.remove(holeGroup.children[0]);
+  movingObjs = [];
   const hole = G.hole;
 
-  if (hole.ramp) holeGroup.add(buildRamp(hole.ramp));
-  if (hole.gap) holeGroup.add(rectPlane(hole.gap, 0.004, 0x2a1a10, 1));
+  hole.ramps.forEach(r => holeGroup.add(buildRamp(r)));
+  hole.gaps.forEach(g => holeGroup.add(rectPlane(g, 0.004, g.kind === 'stream' ? 0x3a9ad9 : 0x2a1a10, 1)));
   if (hole.landing) holeGroup.add(rectPlane(hole.landing, 0.006, 0xbeeb6e, 0.5));
 
-  hole.walls.forEach(r =>
-    addBox(r.w * S, 0.35, r.h * S, 0xd46f3a, toX(r.x + r.w / 2), 0.175, toZ(r.y + r.h / 2), holeGroup));
+  hole.walls.forEach(r => {
+    const hgt = r.tall ? 1.4 : 0.35;
+    addBox(r.w * S, hgt, r.h * S, r.tall ? 0x9c6a48 : 0xd46f3a,
+      toX(r.x + r.w / 2), hgt / 2, toZ(r.y + r.h / 2), holeGroup);
+  });
 
   hole.bumpers.forEach(b => {
     const m = new THREE.Mesh(
@@ -182,6 +293,12 @@ function buildHole() {
     holeGroup.add(m);
   });
 
+  hole.movers.forEach(m => {
+    const o = m.kind === 'train' ? buildTrain(m) : buildBoat();
+    holeGroup.add(o);
+    movingObjs.push({ m, o });
+  });
+
   const cupGeo = new THREE.CircleGeometry(CUP_R * S, 24);
   cupGeo.rotateX(-Math.PI / 2);
   const cup = new THREE.Mesh(cupGeo, new THREE.MeshBasicMaterial({ color: 0x1a2308 }));
@@ -189,17 +306,17 @@ function buildHole() {
   holeGroup.add(cup);
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 0.9, 8),
+    new THREE.CylinderGeometry(0.03, 0.03, 2.4, 8),
     new THREE.MeshStandardMaterial({ color: 0xf2f2f2 })
   );
-  pole.position.set(toX(hole.cup.x), 0.45, toZ(hole.cup.y));
+  pole.position.set(toX(hole.cup.x), 1.2, toZ(hole.cup.y));
   holeGroup.add(pole);
 
   const flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.4, 0.24),
+    new THREE.PlaneGeometry(1.0, 0.6),
     new THREE.MeshStandardMaterial({ color: 0xff4b3e, side: THREE.DoubleSide })
   );
-  flag.position.set(toX(hole.cup.x) + 0.2, 0.8, toZ(hole.cup.y));
+  flag.position.set(toX(hole.cup.x) + 0.5, 2.2, toZ(hole.cup.y));
   holeGroup.add(flag);
 }
 
@@ -207,8 +324,9 @@ function buildHole() {
 
 function surfaceHeight(gx, gy) {
   const hole = G.hole;
-  if (hole.gap && inRect(hole.gap, gx, gy)) return GAP_FLY_HEIGHT;
-  if (hole.ramp && inRect(hole.ramp, gx, gy)) return RAMP_RISE * (1 - rampT(hole.ramp, gy));
+  if (hole.gaps.some(g => inBox(g, gx, gy))) return GAP_FLY_HEIGHT;
+  const ramp = hole.ramps.find(r => inBox(r, gx, gy));
+  if (ramp) return rampHeight(ramp, gy);
   return 0;
 }
 
@@ -321,6 +439,12 @@ function syncScene() {
   ringGroup.visible = G.state === 'aim' && !G.ball.sunk;
   ringGroup.position.set(p.x, by + 0.02, p.z);
 
+  movingObjs.forEach(({ m, o }) => {
+    const x = moverPos(m, G.time);
+    if (m.kind === 'train') o.position.set(toX(x + m.w / 2), 0, toZ(m.y));
+    else o.position.set(toX(x), 0, toZ(m.y));
+  });
+
   arrowMesh.visible = dragging && G.state === 'aim';
   if (arrowMesh.visible) {
     const sx = dragStart.x - dragNow.x, sy = dragStart.y - dragNow.y;
@@ -328,17 +452,35 @@ function syncScene() {
     const d = screenToGround(sx, sy);
     const dl = Math.hypot(d.x, d.z) || 1;
     const ux = d.x / dl, uz = d.z / dl;
-    const L = Math.max(power * 1.1, 0.001);
+    const L = Math.max(power * 4, 0.001);
     arrowMesh.position.set(p.x + ux * L / 2, by + 0.03, p.z + uz * L / 2);
     arrowMesh.rotation.y = Math.atan2(ux, uz);
     arrowMesh.scale.z = L;
   }
 }
 
+function animateScenery() {
+  animated.clouds.forEach(c => {
+    c.position.x += c.userData.speed;
+    if (c.position.x > 220) c.position.x = -220;
+  });
+  animated.birds.forEach(b => {
+    const u = b.userData;
+    const ang = u.ph + G.time * u.sp;
+    b.position.set(u.cx + Math.cos(ang) * u.R, u.y, u.cz + Math.sin(ang) * u.R);
+    b.rotation.y = -ang;
+    const flap = Math.sin(G.time * 0.3 + u.ph) * 0.6;
+    u.wl.rotation.z = flap;
+    u.wr.rotation.z = -flap;
+  });
+}
+
 function frame() {
+  if (!G.paused) G.time++;
   if (G.state === 'moving' && !G.paused) stepBall();
   if (builtKey !== G.roundId + '_' + G.holeIndex) buildHole();
   syncScene();
+  animateScenery();
   updateCamera();
   if (courseEl.classList.contains('active')) renderer.render(scene, camera);
   requestAnimationFrame(frame);
