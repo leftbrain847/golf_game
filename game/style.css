@@ -1,0 +1,77 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b3b6e;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+
+.screen{position:fixed;inset:0;display:none}
+.screen.active{display:block}
+
+/* course */
+#course canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  align-items:flex-start;padding:14px;pointer-events:none}
+.btn{pointer-events:auto;border:0;border-radius:14px;color:#fff;font-weight:800;font-size:18px;
+  cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);font-family:inherit}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.blue{background:linear-gradient(#3fb6ff,#1475d6)}
+.green{background:linear-gradient(#8be04a,#38a31a)}
+.iconBtn{width:56px;height:56px;display:flex;align-items:center;justify-content:center}
+.bars{display:inline-block;width:20px;height:22px;
+  background:linear-gradient(90deg,#fff 0 6px,transparent 6px 14px,#fff 14px 20px)}
+.rightGroup{display:flex;align-items:center;gap:10px;pointer-events:none}
+.chev{display:inline-block;width:0;height:0;border-left:14px solid transparent;
+  border-right:14px solid transparent;border-top:18px solid #fff}
+.big{width:240px;height:60px;font-size:24px}
+.small{width:60px;height:56px;font-size:20px}
+
+.place{background:rgba(120,160,210,.55);border-radius:12px;padding:6px 16px;color:#fff;
+  font-weight:900;font-size:56px;text-shadow:0 4px 0 #0b3b6e;line-height:1;pointer-events:none}
+.place sup{font-size:26px;margin-left:2px}
+
+.holeInfo{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);color:#fff;
+  background:rgba(0,0,0,.35);padding:6px 14px;border-radius:999px;font-weight:700;
+  font-size:15px;white-space:nowrap;pointer-events:none}
+.toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);color:#fff;
+  font-weight:900;font-size:40px;text-shadow:0 4px 0 #0b3b6e;opacity:0;
+  transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+
+.overlay{position:absolute;inset:0;background:rgba(5,25,50,.6);display:flex;
+  align-items:center;justify-content:center}
+.overlay.hidden{display:none}
+.card{background:#1466c4;border:3px solid #0a3f8a;border-radius:18px;padding:24px 32px;
+  text-align:center;color:#fff}
+.card h2{margin:0 0 16px}
+
+/* results */
+#results{background:linear-gradient(#2b7fd8,#0f4fa0);color:#fff;overflow:auto;touch-action:pan-y}
+.topbar{display:flex;justify-content:center;gap:14px;padding:14px}
+.pill{background:#0a3f8a;border:2px solid #69b6ff;border-radius:10px;padding:6px 14px;
+  min-width:150px;font-weight:800;font-size:22px;display:flex;justify-content:space-between;
+  align-items:center;gap:10px}
+.gem{width:22px;height:26px;background:#e0234e;clip-path:polygon(25% 0,75% 0,100% 35%,50% 100%,0 35%)}
+.coin{width:24px;height:24px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff6a0,#e0a416 60%,#a86f08)}
+.courseName{text-align:center;font-size:30px;font-weight:900;text-transform:uppercase;
+  background:linear-gradient(#ffb347,#f0790c);border:3px solid #fff3d6;border-radius:14px;
+  margin:12px auto 8px;padding:8px 18px;width:fit-content;box-shadow:0 5px 0 #a24a06;
+  text-shadow:0 2px 0 #a24a06}
+.board{list-style:none;margin:16px 16px 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;height:58px;background:#1a6fd0;border:2px solid #0a3f8a;
+  border-radius:10px;position:relative;padding-left:116px;padding-right:18px;font-weight:800;font-size:20px}
+.row.you{background:#2f8cf0;border-color:#ffe066;box-shadow:0 0 0 2px rgba(255,224,102,.45)}
+.rank{position:absolute;left:0;top:0;bottom:0;width:56px;display:flex;align-items:center;
+  justify-content:center;background:linear-gradient(#ffb347,#e87c0c);font-size:24px;
+  border-radius:10px 0 0 10px;text-shadow:0 2px 0 #a24a06}
+.av{position:absolute;left:64px;width:44px;height:44px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-weight:900;border:2px solid #fff;color:#fff}
+.score{margin-left:auto;color:#d6ff8a}
+.rewards{display:flex;gap:16px;justify-content:center;margin:26px 16px}
+.rewardCard{flex:1;max-width:170px;height:150px;border-radius:14px;background:#0d3d7d;
+  border:2px solid #0a2d5c;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;color:#fff;font-weight:900;font-size:32px;font-family:inherit}
+.claim{cursor:pointer;font-size:20px;line-height:1.2;text-align:center}
+.claim:disabled{opacity:.6;cursor:default}
+.coinStack{width:86px;height:64px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff6a0,#e0a416 60%,#a86f08)}
+.footer{display:flex;justify-content:center;align-items:center;gap:14px;margin:24px 16px 40px}
