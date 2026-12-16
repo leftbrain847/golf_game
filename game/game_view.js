@@ -438,17 +438,17 @@ function buildHole() {
   holeGroup.add(cup);
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.03, 2.4, 8),
+    new THREE.CylinderGeometry(0.03, 0.03, 2.0, 8),
     new THREE.MeshStandardMaterial({ color: 0xf2f2f2 })
   );
-  pole.position.set(toX(hole.cup.x), 1.2, toZ(hole.cup.y));
+  pole.position.set(toX(hole.cup.x), 1.0, toZ(hole.cup.y));
   holeGroup.add(pole);
 
   const flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.0, 0.6),
+    new THREE.PlaneGeometry(0.9, 0.5),
     new THREE.MeshStandardMaterial({ color: 0xff4b3e, side: THREE.DoubleSide })
   );
-  flag.position.set(toX(hole.cup.x) + 0.5, 2.2, toZ(hole.cup.y));
+  flag.position.set(toX(hole.cup.x) + 0.45, 1.75, toZ(hole.cup.y));
   holeGroup.add(flag);
 }
 
