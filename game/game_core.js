@@ -3,6 +3,8 @@ const W = 7200, H = 10800, MARGIN = 60;
 const BALL_R = 40, CUP_R = 60, RING_R = 200;
 const MAX_DRAG = 170, MAX_SPEED = 72, FRICTION = 0.984, BOUNCE = 0.72;
 const SUBSTEPS = 12, STOP_SPEED = 0.18, REQUIRED_SPEED = 39, SLOPE_PULL = 600;
+// Below SLOW_SPEED the ball loses speed faster, so the last dribbles don't drag on.
+const SLOW_SPEED = 8, SLOW_FRICTION = 0.9;
 const PARS = [4, 4, 5, 4, 5];
 const REWARDS = [75, 50, 30, 20, 10];
 const BOT_NAMES = ['Rex', 'Sky', 'Mo', 'Kit'];
@@ -307,8 +309,9 @@ function stepBall() {
     if (checkCup()) return;
   }
   applySlope();
-  G.ball.vx *= FRICTION;
-  G.ball.vy *= FRICTION;
+  const friction = Math.hypot(G.ball.vx, G.ball.vy) < SLOW_SPEED ? SLOW_FRICTION : FRICTION;
+  G.ball.vx *= friction;
+  G.ball.vy *= friction;
   if (Math.hypot(G.ball.vx, G.ball.vy) < STOP_SPEED) {
     G.ball.vx = 0; G.ball.vy = 0;
     G.state = 'aim';
